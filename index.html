@@ -97,6 +97,27 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
 \n <footer>CM-SPIN PERSONAL · ข้อมูลอยู่ในอุปกรณ์ของคุณ · รองรับใช้งานออฟไลน์หลังเปิดเว็บครั้งแรก</footer>
 </main>
 <div class="toast" id="toast"></div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+window.CM_SPIN_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBIm9nFOvVW5CEW9YllAUjaRHhFmUxawrE",
+  authDomain: "cm-spin-personal.firebaseapp.com",
+  projectId: "cm-spin-personal",
+  storageBucket: "cm-spin-personal.firebasestorage.app",
+  messagingSenderId: "67166516470",
+  appId: "1:67166516470:web:608809181440c48fdfe8d7",
+  measurementId: "G-PYEN4EPZ2S"
+};
+try {
+  if (window.firebase && !firebase.apps.length) firebase.initializeApp(window.CM_SPIN_FIREBASE_CONFIG);
+  window.cmSpinAuth = window.firebase ? firebase.auth() : null;
+  window.cmSpinDb = window.firebase ? firebase.firestore() : null;
+} catch (error) {
+  console.error("Firebase initialization failed", error);
+}
+</script>
 <script>
 (()=> {
  const KEY='cm_spin_personal_v1';
