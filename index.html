@@ -36,6 +36,7 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
   <div class="stat"><small>รอดำเนินการ</small><strong id="pending">0</strong><div class="hint">ยังไม่เริ่ม</div></div>
   <div class="stat"><small>กำลังดำเนินการ</small><strong id="working">0</strong><div class="hint">อยู่ระหว่างตรวจสอบ</div></div>
   <div class="stat"><small>เสร็จแล้ว</small><strong id="done">0</strong><div class="hint">ทำเครื่องหมายเสร็จ</div></div>
+  <div class="stat"><small>มีปัญหา</small><strong id="issue">0</strong><div class="hint">รายการที่ต้องตรวจสอบ</div></div>
  </section>
 
  <section class="card">
@@ -74,12 +75,13 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
    <select class="field" id="filterStatus"><option value="all">ทุกสถานะ</option><option value="pending">รอดำเนินการ</option><option value="working">กำลังดำเนินการ</option><option value="done">เสร็จแล้ว</option><option value="issue">มีปัญหา</option></select>
    <select class="field" id="sortOrder"><option value="oldest">เรียงเก่าก่อน</option><option value="newest">เรียงใหม่ก่อน</option><option value="pending">คิวรอดำเนินการก่อน</option></select>
   </div>
+  <div class="toolbar" style="margin-top:10px"><button type="button" class="secondary" id="copyVisibleBtn">คัดลอก URL ที่แสดง</button></div>
   <div id="list"></div>
  </section>
 
  <section class="card">
   <h2>⇧ สำรองและกู้คืนข้อมูล</h2>
-  <div class="toolbar"><button id="exportBtn">ส่งออกไฟล์สำรอง JSON</button><button class="secondary" id="csvBtn">ส่งออกรายการ CSV</button><button class="secondary" id="importBtn">นำเข้าไฟล์สำรอง</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>
+  <div class="toolbar"><button id="exportBtn">ส่งออกไฟล์สำรอง JSON</button><button class="secondary" id="csvBtn">ส่งออกรายการ CSV</button><button class="secondary" id="importBtn">นำเข้าไฟล์สำรอง</button><button class="secondary" id="restoreBtn">กู้คืนสำรองก่อนหน้า</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>
   <p class="note">ข้อมูลเก็บในเบราว์เซอร์ของอุปกรณ์นี้ หากล้างข้อมูลเว็บไซต์ เปลี่ยนเบราว์เซอร์ หรือเปลี่ยนเครื่อง ข้อมูลอาจหายได้ ควรส่งออกไฟล์สำรองเป็นประจำ</p>
  </section>
  <footer>CM-SPIN PERSONAL · ข้อมูลอยู่ในอุปกรณ์ของคุณ · รองรับใช้งานออฟไลน์หลังเปิดเว็บครั้งแรก</footer>
@@ -88,13 +90,14 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
 <script>
 (()=> {
  const KEY='cm_spin_personal_v1';
+ const BACKUP_KEY=KEY+'_previous';
  const $=id=>document.getElementById(id);
  let records=[], editing=null;
  const labels={pending:'รอดำเนินการ',working:'กำลังดำเนินการ',done:'เสร็จแล้ว',issue:'มีปัญหา'};
  const categoryLabels={normal:'ธรรมดา',special:'พิเศษ'};
  function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',2200)}
- function save(){try{localStorage.setItem(KEY,JSON.stringify(records))}catch(e){toast('บันทึกไม่สำเร็จ พื้นที่จัดเก็บอาจเต็ม')}}
- function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');records=Array.isArray(v)?v:[]}catch(e){records=[]}}
+ function save(){try{const old=localStorage.getItem(KEY);if(old!==null)localStorage.setItem(BACKUP_KEY,old);localStorage.setItem(KEY,JSON.stringify(records));return true}catch(e){toast('บันทึกไม่สำเร็จ พื้นที่จัดเก็บอาจเต็ม');return false}}
+ function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(v))throw Error('bad data');records=v.filter(r=>r&&typeof r==='object'&&validUrl(r.url))}catch(e){try{const old=JSON.parse(localStorage.getItem(BACKUP_KEY)||'[]');records=Array.isArray(old)?old.filter(r=>r&&typeof r==='object'&&validUrl(r.url)):[];if(records.length)toast('กู้คืนข้อมูลจากสำรองก่อนหน้าแล้ว')}catch(err){records=[];toast('อ่านข้อมูลเดิมไม่ได้ กรุณาลองกู้คืนไฟล์สำรอง')}}}
  function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
  function validUrl(value){try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)}catch(e){return false}}
  function normalizeUrl(value){try{const u=new URL(value);u.hash='';for(const k of [...u.searchParams.keys()])if(/^utm_/i.test(k)||['fbclid','gclid','mc_cid','mc_eid','ref_src'].includes(k.toLowerCase()))u.searchParams.delete(k);u.searchParams.sort();if(u.pathname.length>1)u.pathname=u.pathname.replace(/\/+$/,'');return (u.origin+u.pathname+(u.search?'?'+u.searchParams.toString():'')).replace(/\/$/,'')}catch(e){return ''}}
@@ -104,10 +107,12 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
   $('pending').textContent=records.filter(x=>x.status==='pending').length;
   $('working').textContent=records.filter(x=>x.status==='working').length;
   $('done').textContent=records.filter(x=>x.status==='done').length;
+  $('issue').textContent=records.filter(x=>x.status==='issue').length;
   const q=$('search').value.trim().toLowerCase(),cat=$('filterCategory').value,st=$('filterStatus').value;
   const sort=$('sortOrder')?.value||'oldest';
   const arr=records.filter(x=>(cat==='all'||x.category===cat)&&(st==='all'||x.status===st)&&(!q||[x.url,x.nickname,x.memo].join(' ').toLowerCase().includes(q)));
-  arr.sort((a,b)=>sort==='newest'?b.created-a.created:sort==='pending'?(a.status==='pending'?-1:1)-(b.status==='pending'?-1:1)||a.created-b.created:a.created-b.created);
+  const rank={pending:0,working:1,issue:2,done:3};
+  arr.sort((a,b)=>sort==='newest'?(Number(b.created)||0)-(Number(a.created)||0):sort==='pending'?(rank[a.status]??9)-(rank[b.status]??9)||(Number(a.created)||0)-(Number(b.created)||0):(Number(a.created)||0)-(Number(b.created)||0));
   $('shown').textContent=arr.length+' รายการ';
   if(!arr.length){$('list').innerHTML='<div class="empty">ยังไม่มีรายการที่ตรงกับเงื่อนไข<br>เพิ่มลิงก์รายการแรกได้จากแบบฟอร์มด้านบน</div>';return}
   $('list').innerHTML=arr.map(x=>`<article class="item">
@@ -148,6 +153,7 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
   toast('เพิ่ม '+added+' · ซ้ำ '+duplicate+' · ไม่ถูกต้อง '+invalid);
  };
  $('cancelEdit').onclick=resetForm;
+ $('copyVisibleBtn').onclick=async()=>{const q=$('search').value.trim().toLowerCase(),cat=$('filterCategory').value,st=$('filterStatus').value;const visible=records.filter(x=>(cat==='all'||x.category===cat)&&(st==='all'||x.status===st)&&(!q||[x.url,x.nickname,x.memo].join(' ').toLowerCase().includes(q)));if(!visible.length){toast('ไม่มี URL ให้คัดลอก');return}try{await navigator.clipboard.writeText(visible.map(x=>x.url).join('\n'));toast('คัดลอก '+visible.length+' URL แล้ว')}catch(e){toast('เบราว์เซอร์ไม่อนุญาตให้คัดลอก')}};
  ['search','filterCategory','filterStatus','sortOrder'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
  $('list').addEventListener('click',async e=>{
   const b=e.target.closest('button[data-act]');if(!b)return;const x=records.find(r=>r.id===b.dataset.id);if(!x)return;
@@ -169,7 +175,8 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cm-spin-list-'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('ส่งออกรายการ CSV แล้ว');
  };
  $('importBtn').onclick=()=>$('importFile').click();
- $('importFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text()),incoming=Array.isArray(obj)?obj:obj.records;if(!Array.isArray(incoming))throw Error();if(!confirm(`นำเข้า ${incoming.length} รายการ? รายการเดิมที่มี ID ซ้ำจะถูกแทนที่`))return;const map=new Map(records.map(r=>[r.id,r]));incoming.forEach(r=>{if(r&&r.id&&validUrl(r.url))map.set(String(r.id),{...r,id:String(r.id)})});records=[...map.values()];save();render();toast('นำเข้าข้อมูลแล้ว')}catch(err){toast('ไฟล์สำรองไม่ถูกต้อง')}finally{e.target.value=''}});
+ $('importFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>10*1024*1024)throw Error('too large');const obj=JSON.parse(await f.text()),incoming=Array.isArray(obj)?obj:obj.records;if(!Array.isArray(incoming))throw Error('bad format');if(!confirm(`ตรวจพบข้อมูล ${incoming.length} รายการ ต้องการรวมเข้ากับรายการปัจจุบันหรือไม่? รายการ URL ซ้ำจะไม่ถูกนำเข้าทับของเดิม`))return;const map=new Map(records.map(r=>[normalizeUrl(r.url),r])),ids=new Set(records.map(r=>String(r.id)));let added=0,duplicate=0,invalid=0;for(const r of incoming){if(!r||typeof r!=='object'||!validUrl(String(r.url||''))){invalid++;continue}const url=String(r.url).trim(),key=normalizeUrl(url);if(!key||map.has(key)){duplicate++;continue}let id=String(r.id||'');if(!id||ids.has(id))id=Date.now().toString(36)+Math.random().toString(36).slice(2,9);ids.add(id);const status=['pending','working','done','issue'].includes(r.status)?r.status:'pending',category=['normal','special'].includes(r.category)?r.category:'normal',created=Number(r.created)||Date.now();map.set(key,{id,url,nickname:String(r.nickname||'').slice(0,80),category,status,count:Math.max(0,Number(r.count)||0),memo:String(r.memo||'').slice(0,500),created,updated:Number(r.updated)||created});added++}records=[...map.values()];save();render();toast('นำเข้า '+added+' · URL ซ้ำ '+duplicate+' · ไม่ถูกต้อง '+invalid)}catch(err){toast('ไฟล์สำรองไม่ถูกต้อง หรือมีขนาดเกิน 10 MB')}finally{e.target.value=''}});
+ $('restoreBtn').onclick=()=>{try{const old=JSON.parse(localStorage.getItem(BACKUP_KEY)||'null');if(!Array.isArray(old)){toast('ยังไม่มีข้อมูลสำรองก่อนหน้า');return}if(!confirm('กู้คืนข้อมูลชุดก่อนหน้า? รายการปัจจุบันจะถูกแทนที่'))return;records=old.filter(r=>r&&typeof r==='object'&&validUrl(r.url));localStorage.setItem(KEY,JSON.stringify(records));render();toast('กู้คืนข้อมูลชุดก่อนหน้าแล้ว')}catch(e){toast('ข้อมูลสำรองก่อนหน้าเสียหาย')}};
  load();render();
  // ขอพื้นที่จัดเก็บแบบคงทน หากเบราว์เซอร์รองรับ
  if(navigator.storage?.persist){navigator.storage.persist().then(ok=>{if(ok)console.info('Persistent storage granted')}).catch(()=>{});}
