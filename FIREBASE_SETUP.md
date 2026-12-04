@@ -1,7 +1,6 @@
 # CM-SPIN Cloud Backup setup
 
-This branch prepares the security boundary for Google sign-in and Firestore sync.
-It does not enable cloud sync until a Firebase project is configured and the app integration is completed.
+This branch contains Google sign-in and account-scoped Firestore Cloud Backup integration. Production remains unchanged until this branch is reviewed and merged.
 
 ## Firebase project requirements
 
@@ -11,7 +10,7 @@ It does not enable cloud sync until a Firebase project is configured and the app
 4. In Authentication > Settings > Authorized domains, add the published GitHub Pages host:
    `nattawootbigboy01.github.io`.
 5. Create a Cloud Firestore database.
-6. Publish the rules from `firestore.rules` to Firestore Rules.
+6. Publish the rules from `firestore.rules` to Firestore Rules before using Cloud Backup.
 
 ## Planned data layout
 
@@ -31,6 +30,19 @@ All reads and writes must be scoped to the authenticated UID. Never publish perm
 - Firebase web config is client configuration, not an admin credential. Never put service-account JSON or private keys in this static site.
 - Firestore rules, not hidden UI controls, enforce account isolation.
 
-## Current state
+## Implemented in this branch
 
-The production site remains unchanged. This branch contains the initial Firestore security rules and setup plan only. Google authentication, sync, conflict handling, and cloud restore are not yet active.
+- Google sign-in and sign-out; signing out never deletes local records.
+- First-run migration explicitly confirms a merge by normalized URL and reports added, duplicate, and invalid counts.
+- Local-first edits are retained in Local Storage and queued for cloud sync after migration.
+- Cloud sync merges by normalized URL and latest `updated` timestamp.
+- Deletions are propagated with per-user tombstones so another device does not silently resurrect removed entries.
+- Cloud snapshots are created before migration when cloud records already exist and before a restore.
+- Restore requires confirmation and preserves the current local list in the previous-snapshot slot.
+
+## Important operational notes
+
+- Deploy `firestore.rules` to the `cm-spin-personal` Firebase project before testing reads/writes.
+- Test Google sign-in, first migration, add/edit/delete sync, second-device sync, and restore with a non-critical test list before relying on it.
+- This static site contains only Firebase web client configuration. Never add service-account JSON or private keys.
+- The production `main` branch and published GitHub Pages site remain unchanged until review and merge.
