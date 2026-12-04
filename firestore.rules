@@ -1,10 +1,13 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Every user's data is private to that authenticated account.
+    // Private personal records remain scoped to the signed-in UID.
     match /users/{userId}/{document=**} {
-      allow read, write: if request.auth != null
-                         && request.auth.uid == userId;
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    // Invite-pool data is server-managed through Cloud Functions only.
+    match /invitePool/{inviteId} {
+      allow read, write: if false;
     }
   }
 }
