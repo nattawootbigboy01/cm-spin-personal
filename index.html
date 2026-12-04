@@ -84,12 +84,53 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
   <div class="toolbar"><button id="exportBtn">ส่งออกไฟล์สำรอง JSON</button><button class="secondary" id="csvBtn">ส่งออกรายการ CSV</button><button class="secondary" id="importBtn">นำเข้าไฟล์สำรอง</button><button class="secondary" id="restoreBtn">กู้คืนสำรองก่อนหน้า</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>
   <p class="note">ข้อมูลเก็บในเบราว์เซอร์ของอุปกรณ์นี้ หากล้างข้อมูลเว็บไซต์ เปลี่ยนเบราว์เซอร์ หรือเปลี่ยนเครื่อง ข้อมูลอาจหายได้ ควรส่งออกไฟล์สำรองเป็นประจำ</p>
  </section>
- <footer>CM-SPIN PERSONAL · ข้อมูลอยู่ในอุปกรณ์ของคุณ · รองรับใช้งานออฟไลน์หลังเปิดเว็บครั้งแรก</footer>
+
+ <section class="card" id="cloudCard">
+  <div class="row between"><h2>☁️ บัญชีและ Cloud Backup</h2><span class="pill" id="cloudState">ยังไม่เชื่อมต่อ</span></div>
+  <p class="note" id="cloudMessage">เข้าสู่ระบบ Google เพื่อเตรียมสำรองข้อมูลบนคลาวด์ ข้อมูลในเครื่องจะไม่ถูกลบเมื่อออกจากระบบ</p>
+  <div class="row" style="flex-wrap:wrap">
+   <button type="button" id="googleSignIn">เข้าสู่ระบบด้วย Google</button>
+   <button type="button" class="secondary" id="googleSignOut" hidden>ออกจากระบบ</button>
+  </div>
+  <p class="note">สถานะนี้จะแสดงเมื่อ Firebase Authentication พร้อมใช้งาน การซิงก์ข้อมูลจะเปิดหลังตั้งค่า Firestore และทดสอบการรวมข้อมูลอย่างปลอดภัยแล้ว</p>
+ </section>
+\n <footer>CM-SPIN PERSONAL · ข้อมูลอยู่ในอุปกรณ์ของคุณ · รองรับใช้งานออฟไลน์หลังเปิดเว็บครั้งแรก</footer>
 </main>
 <div class="toast" id="toast"></div>
 <script>
 (()=> {
- const KEY='cm_spin_personal_v1';
+ const KEY='cm_spin_personal_v1';\n
+ // Google sign-in foundation. Cloud writes stay disabled until sync migration is implemented and verified.
+ const cloudState=$('cloudState'), cloudMessage=$('cloudMessage');
+ const signInButton=$('googleSignIn'), signOutButton=$('googleSignOut');
+ function setCloudUi(user){
+  const connected=!!user;
+  cloudState.textContent=connected?'Google เชื่อมต่อแล้ว':'ยังไม่เชื่อมต่อ';
+  cloudState.className='pill'+(connected?' done':'');
+  cloudMessage.textContent=connected?'เข้าสู่ระบบแล้ว: '+(user.email||'Google account')+' · ข้อมูลในเครื่องยังคงอยู่':'เข้าสู่ระบบ Google เพื่อเตรียมสำรองข้อมูลบนคลาวด์ ข้อมูลในเครื่องจะไม่ถูกลบเมื่อออกจากระบบ';
+  signInButton.hidden=connected;signOutButton.hidden=!connected;
+ }
+ if(window.cmSpinAuth){
+  window.cmSpinAuth.onAuthStateChanged(setCloudUi);
+  signInButton.addEventListener('click',async()=>{
+   try{
+    const provider=new firebase.auth.GoogleAuthProvider();
+    await window.cmSpinAuth.signInWithPopup(provider);
+    toast('เข้าสู่ระบบ Google สำเร็จ');
+   }catch(error){
+    console.error('Google sign-in failed',error);
+    toast(error.code==='auth/unauthorized-domain'?'โดเมนเว็บยังไม่ได้รับอนุญาตใน Firebase':error.code==='auth/popup-blocked'?'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ':'เข้าสู่ระบบไม่สำเร็จ');
+   }
+  });
+  signOutButton.addEventListener('click',async()=>{
+   try{await window.cmSpinAuth.signOut();toast('ออกจากระบบแล้ว ข้อมูลในเครื่องยังอยู่')}
+   catch(error){console.error('Google sign-out failed',error);toast('ออกจากระบบไม่สำเร็จ')}
+  });
+ }else{
+  signInButton.disabled=true;
+  cloudMessage.textContent='โหลด Firebase SDK ไม่สำเร็จ ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่';
+ }
+
  const BACKUP_KEY=KEY+'_previous';
  const $=id=>document.getElementById(id);
  let records=[], editing=null, lastSavedRecords=[];
