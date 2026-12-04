@@ -118,12 +118,12 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
  $('bulkAdd').onclick=()=>{
   const raw=$('bulkUrls').value.trim();
   if(!raw){toast('วางลิงก์ก่อนเพิ่มรายการ');return}
-  const lines=raw.split(/\\r?\\n/).map(s=>s.trim()).filter(Boolean);
-  const normalize=value=>{try{const u=new URL(value);u.hash='';if(u.pathname.length>1)u.pathname=u.pathname.replace(/\\/+$/,'');return u.toString().replace(/\\/$/,'')}catch(e){return ''}};
+  const lines=raw.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const normalize=value=>{try{const u=new URL(value);u.hash='';if(u.pathname.length>1)u.pathname=u.pathname.replace(/\/+$/,'');return u.toString().replace(/\/$/,'')}catch(e){return ''}};
   const existing=new Set(records.map(x=>normalize(x.url)).filter(Boolean));
   let added=0,duplicate=0,invalid=0;
   for(const line of lines){
-   const match=line.match(/https?:\\/\\/[^\\s]+/i);
+   const match=line.match(/https?:\/\/[^\s]+/i);
    if(!match){invalid++;continue}
    const url=match[0].replace(/[),.;]+$/,'');
    if(!validUrl(url)){invalid++;continue}
