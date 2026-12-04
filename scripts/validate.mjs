@@ -36,7 +36,7 @@ for (const icon of manifest.icons) {
 }
 assert.ok(sw.includes("const isPage = event.request.mode === 'navigate'"), 'Navigation should use network-first updates');
 assert.ok(sw.includes("caches.match('./index.html')"), 'Offline fallback missing');
-assert.ok(html.includes('localStorage.setItem(KEY,JSON.stringify(records))'), 'Local save missing');
+assert.ok(html.includes('localStorage.setItem(KEY,serialized)'), 'Local save missing');
 assert.ok(html.includes('URL ซ้ำจะไม่ถูกนำเข้าทับของเดิม'), 'Import dedupe protection missing');
 assert.ok(html.includes('restoreBtn'), 'Previous snapshot recovery missing');
 assert.ok(html.includes("if(/^\\s*[=+@-]/.test(s))"), 'CSV formula injection guard must cover whitespace-prefixed formulas');
