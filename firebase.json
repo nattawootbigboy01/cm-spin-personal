@@ -12,8 +12,15 @@
     "public": ".",
     "ignore": [
       "firebase.json",
+      ".firebaserc",
+      "functions/**",
+      "**/node_modules/**",
       "**/.*",
-      "**/node_modules/**"
+      "tests/**",
+      "scripts/**",
+      "README.md",
+      "FIREBASE_SETUP.md",
+      "INVITE_EXCHANGE_SETUP.md"
     ]
   }
 }
