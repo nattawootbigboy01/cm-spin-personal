@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 const html = fs.readFileSync('index.html', 'utf8');
 const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
 const sw = fs.readFileSync('sw.js', 'utf8');
+const exchangeClient = fs.readFileSync('invite-exchange.js', 'utf8');
+const functionsBackend = fs.readFileSync('functions/index.js', 'utf8');
 const browserTest = fs.readFileSync('tests/browser-smoke.mjs', 'utf8');
 
 assert.match(html, /<!doctype html>/i, 'index.html must have a doctype');
@@ -12,11 +14,14 @@ const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
 assert.ok(scriptMatch, 'Application script must exist');
 new Function(scriptMatch[1]);
 new Function(sw);
+new Function(exchangeClient);
+new Function(functionsBackend);
 
 const requiredIds = [
   'linkForm','url','bulkUrls','bulkAdd','list','search','filterCategory',
   'filterStatus','sortOrder','exportBtn','csvBtn','importBtn','restoreBtn',
-  'copyVisibleBtn','total','pending','working','done','issue'
+  'copyVisibleBtn','total','pending','working','done','issue',
+  'exchangeCard','exchangeState','exchangeOwnUrl','exchangeSubmit','exchangeClaim','exchangeMessage','exchangeReceivedUrl','exchangeOpen'
 ];
 for (const id of requiredIds) {
   assert.ok(html.includes('id="' + id + '"'), 'Missing UI element: ' + id);
@@ -34,6 +39,11 @@ for (const icon of manifest.icons) {
   assert.equal(width, expected, file + ' width mismatch');
   assert.equal(height, expected, file + ' height mismatch');
 }
+assert.ok(sw.includes("'./invite-exchange.js'"), 'Invite exchange client must be cached for PWA');
+assert.ok(exchangeClient.includes('signInAnonymously'), 'Invite exchange must use anonymous auth');
+assert.ok(functionsBackend.includes('exports.submitInvite'), 'Invite submit callable missing');
+assert.ok(functionsBackend.includes('exports.claimInvite'), 'Invite claim callable missing');
+assert.ok(functionsBackend.includes('exports.markInviteOpened'), 'Invite open tracking callable missing');
 assert.ok(sw.includes("const isPage = event.request.mode === 'navigate'"), 'Navigation should use network-first updates');
 assert.ok(sw.includes("caches.match('./index.html')"), 'Offline fallback missing');
 assert.ok(html.includes('localStorage.setItem(KEY,serialized)'), 'Local save missing');
