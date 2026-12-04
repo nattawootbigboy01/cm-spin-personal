@@ -128,7 +128,7 @@ try {
  const KEY='cm_spin_personal_v1';
  const BACKUP_KEY=KEY+'_previous';
  const $=id=>document.getElementById(id);
- let records=[], editing=null, lastSavedRecords=[];
+ let records=[], editing=null, lastSavedRecords=[], deletedIds=[];
  const labels={pending:'รอดำเนินการ',working:'กำลังดำเนินการ',done:'เสร็จแล้ว',issue:'มีปัญหา'};
  const categoryLabels={normal:'ธรรมดา',special:'พิเศษ'};
  // Google sign-in and account-scoped Cloud Backup.
@@ -139,6 +139,7 @@ try {
  let cloudUser=null, cloudReady=false, cloudBusy=false, applyingCloud=false, syncTimer=null;
  const cloudRecords=()=>window.cmSpinDb.collection('users').doc(cloudUser.uid).collection('records');
  const cloudBackups=()=>window.cmSpinDb.collection('users').doc(cloudUser.uid).collection('backups');
+ const cloudDeleted=()=>window.cmSpinDb.collection('users').doc(cloudUser.uid).collection('deleted');
  const cloudStateDoc=()=>window.cmSpinDb.collection('users').doc(cloudUser.uid).collection('meta').doc('sync');
  function setCloudUi(user){
   cloudUser=user||null;
@@ -182,6 +183,15 @@ try {
  async function readCloudRecords(){
   const snap=await cloudRecords().get();return snap.docs.map(d=>d.data()).filter(r=>r&&typeof r==='object');
  }
+ async function readCloudDeleted(){
+  const snap=await cloudDeleted().get();return snap.docs.map(d=>d.id);
+ }
+ async function writeCloudDeleted(ids){
+  for(let i=0;i<ids.length;i+=400){const batch=window.cmSpinDb.batch();ids.slice(i,i+400).forEach(id=>batch.set(cloudDeleted().doc(recordDocId(id)),{id:String(id),deletedAt:firebase.firestore.FieldValue.serverTimestamp()}));await batch.commit();}
+ }
+ async function deleteCloudRecords(ids){
+  for(let i=0;i<ids.length;i+=400){const batch=window.cmSpinDb.batch();ids.slice(i,i+400).forEach(id=>batch.delete(cloudRecords().doc(recordDocId(id))));await batch.commit();}
+ }
  async function makeCloudSnapshot(list,label){
   await cloudBackups().doc().set({createdAt:firebase.firestore.FieldValue.serverTimestamp(),label,records:list.map(toCloudRecord)});
  }
@@ -189,9 +199,12 @@ try {
   if(!cloudUser||!cloudReady||cloudBusy)return;
   setCloudBusy(true,'กำลังตรวจสอบและซิงก์ข้อมูล...');
   try{
-   const remote=await readCloudRecords();
-   const merged=mergeByUrl(records,remote);
-   await writeCloudRecords(merged);
+   const [remote,remoteDeleted]=await Promise.all([readCloudRecords(),readCloudDeleted()]);
+   const allDeleted=[...new Set([...deletedIds,...remoteDeleted])];
+   const activeLocal=records.filter(r=>!allDeleted.includes(String(r.id)));
+   const activeRemote=remote.filter(r=>!allDeleted.includes(String(r.id)));
+   const merged=mergeByUrl(activeLocal,activeRemote);
+   await writeCloudDeleted(allDeleted);await deleteCloudRecords(allDeleted);await writeCloudRecords(merged);
    records=merged;applyingCloud=true;const localSaved=save();applyingCloud=false;if(localSaved)render();
    cloudSyncInfo.textContent='ซิงก์สำเร็จ · '+records.length+' รายการ · '+new Date().toLocaleString('th-TH');
   }catch(error){console.error('Cloud sync failed',error);cloudSyncInfo.textContent='ซิงก์ไม่สำเร็จ: '+(error.code||error.message||'ตรวจสอบการเชื่อมต่อและ Firestore Rules');}
@@ -208,7 +221,11 @@ try {
   try{
    const state=await cloudStateDoc().get();
    if(state.exists&&state.data().migrated){cloudReady=true;setCloudBusy(false,'บัญชีนี้เคยเริ่มซิงก์แล้ว');await runCloudSync();return;}
-   const remote=await readCloudRecords(),merged=mergeByUrl(records,remote);
+   const [remote,remoteDeleted]=await Promise.all([readCloudRecords(),readCloudDeleted()]);
+   const allDeleted=[...new Set([...deletedIds,...remoteDeleted])];
+   const activeLocal=records.filter(r=>!allDeleted.includes(String(r.id)));
+   const activeRemote=remote.filter(r=>!allDeleted.includes(String(r.id)));
+   const merged=mergeByUrl(activeLocal,activeRemote);
    const localKeys=new Set(records.filter(r=>validUrl(r.url)).map(r=>normalizeUrl(r.url)));
    const remoteKeys=new Set(remote.filter(r=>validUrl(r.url)).map(r=>normalizeUrl(r.url)));
    const added=merged.filter(r=>localKeys.has(normalizeUrl(r.url))&&!remoteKeys.has(normalizeUrl(r.url))).length;
@@ -223,7 +240,7 @@ URL ซ้ำที่รวมแล้ว: '+duplicate+'
 
 ยืนยันบันทึกชุดรวมนี้หรือไม่?')){setCloudBusy(false,'ยกเลิกแล้ว ข้อมูลเดิมยังไม่เปลี่ยนแปลง');return;}
    if(remote.length)await makeCloudSnapshot(remote,'ก่อนรวมข้อมูลครั้งแรก');
-   await writeCloudRecords(merged);
+   await writeCloudDeleted(allDeleted);await deleteCloudRecords(allDeleted);await writeCloudRecords(merged);
    await cloudStateDoc().set({migrated:true,migratedAt:firebase.firestore.FieldValue.serverTimestamp(),recordCount:merged.length});
    records=merged;applyingCloud=true;const localSaved=save();applyingCloud=false;if(localSaved)render();cloudReady=true;
    cloudSyncInfo.textContent='รวมข้อมูลสำเร็จ · เพิ่ม '+added+' · ซ้ำ '+duplicate+' · รวมทั้งหมด '+merged.length+' รายการ';toast('เริ่ม Cloud Backup สำเร็จ');
@@ -260,8 +277,8 @@ URL ซ้ำที่รวมแล้ว: '+duplicate+'
 
  function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',2200)}
  function normalizeRecord(r,index=0){const created=Number(r.created);return {id:String(r.id||('recovered-'+index+'-'+Date.now())),url:String(r.url).trim(),nickname:String(r.nickname||'').slice(0,80),category:['normal','special'].includes(r.category)?r.category:'normal',status:['pending','working','done','issue'].includes(r.status)?r.status:'pending',count:Math.max(0,Math.floor(Number(r.count)||0)),memo:String(r.memo||'').slice(0,500),created:Number.isFinite(created)&&created>0?created:Date.now()+index,updated:Number(r.updated)>0?Number(r.updated):(Number.isFinite(created)&&created>0?created:Date.now()+index)}}
- function save(){try{const old=localStorage.getItem(KEY),serialized=JSON.stringify(records);localStorage.setItem(KEY,serialized);lastSavedRecords=JSON.parse(serialized);if(old!==null){try{localStorage.setItem(BACKUP_KEY,old)}catch(backupError){console.warn('Previous snapshot could not be refreshed')}}if(cloudUser&&cloudReady&&!applyingCloud)scheduleCloudSync();return true}catch(e){records=JSON.parse(JSON.stringify(lastSavedRecords));toast('บันทึกไม่สำเร็จ พื้นที่จัดเก็บอาจเต็ม ข้อมูลเดิมยังคงอยู่');return false}}
- function load(){let source=[];try{const parsed=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(parsed))throw Error('bad data');source=parsed}catch(e){try{const old=JSON.parse(localStorage.getItem(BACKUP_KEY)||'[]');if(!Array.isArray(old))throw Error('bad backup');source=old;if(source.length)toast('กู้คืนข้อมูลจากสำรองก่อนหน้าแล้ว')}catch(err){source=[];toast('อ่านข้อมูลเดิมไม่ได้ กรุณานำเข้าไฟล์สำรอง')}}const ids=new Set();records=source.filter(r=>r&&typeof r==='object'&&validUrl(r.url)).map(normalizeRecord).map((r,i)=>{if(ids.has(r.id))r.id+='-'+i;ids.add(r.id);return r});lastSavedRecords=JSON.parse(JSON.stringify(records))}
+ function save(){try{const old=localStorage.getItem(KEY),serialized=JSON.stringify(records);const currentIds=new Set(records.map(r=>String(r.id)));for(const prior of lastSavedRecords)if(!currentIds.has(String(prior.id))&&!deletedIds.includes(String(prior.id)))deletedIds.push(String(prior.id));localStorage.setItem(KEY,serialized);localStorage.setItem(KEY+'_deleted',JSON.stringify(deletedIds));lastSavedRecords=JSON.parse(serialized);if(old!==null){try{localStorage.setItem(BACKUP_KEY,old)}catch(backupError){console.warn('Previous snapshot could not be refreshed')}}if(cloudUser&&cloudReady&&!applyingCloud)scheduleCloudSync();return true}catch(e){records=JSON.parse(JSON.stringify(lastSavedRecords));toast('บันทึกไม่สำเร็จ พื้นที่จัดเก็บอาจเต็ม ข้อมูลเดิมยังคงอยู่');return false}}
+ function load(){let source=[];try{const savedDeleted=JSON.parse(localStorage.getItem(KEY+'_deleted')||'[]');deletedIds=Array.isArray(savedDeleted)?savedDeleted.map(String):[]}catch(e){deletedIds=[]}try{const parsed=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(parsed))throw Error('bad data');source=parsed}catch(e){try{const old=JSON.parse(localStorage.getItem(BACKUP_KEY)||'[]');if(!Array.isArray(old))throw Error('bad backup');source=old;if(source.length)toast('กู้คืนข้อมูลจากสำรองก่อนหน้าแล้ว')}catch(err){source=[];toast('อ่านข้อมูลเดิมไม่ได้ กรุณานำเข้าไฟล์สำรอง')}}const ids=new Set();records=source.filter(r=>r&&typeof r==='object'&&validUrl(r.url)).map(normalizeRecord).map((r,i)=>{if(ids.has(r.id))r.id+='-'+i;ids.add(r.id);return r});lastSavedRecords=JSON.parse(JSON.stringify(records))}
  function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
  function validUrl(value){try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)}catch(e){return false}}
  function normalizeUrl(value){try{const u=new URL(value);u.hash='';for(const k of [...u.searchParams.keys()])if(/^utm_/i.test(k)||['fbclid','gclid','mc_cid','mc_eid','ref_src'].includes(k.toLowerCase()))u.searchParams.delete(k);u.searchParams.sort();if(u.pathname.length>1)u.pathname=u.pathname.replace(/\/+$/,'');return (u.origin+u.pathname+(u.search?'?'+u.searchParams.toString():'')).replace(/\/$/,'')}catch(e){return ''}}
