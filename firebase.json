@@ -1,0 +1,26 @@
+{
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default"
+    }
+  ],
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      ".firebaserc",
+      "functions/**",
+      "**/node_modules/**",
+      "**/.*",
+      "tests/**",
+      "scripts/**",
+      "README.md",
+      "FIREBASE_SETUP.md",
+      "INVITE_EXCHANGE_SETUP.md"
+    ]
+  }
+}

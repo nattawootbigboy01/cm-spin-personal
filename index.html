@@ -39,6 +39,26 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
   <div class="stat"><small>มีปัญหา</small><strong id="issue">0</strong><div class="hint">รายการที่ต้องตรวจสอบ</div></div>
  </section>
 
+ <section class="card" id="exchangeCard">
+  <div class="row between"><h2>⇄ ระบบแลกเปลี่ยนคำเชิญ</h2><span class="pill" id="exchangeState">กำลังเชื่อมต่อ</span></div>
+  <p class="note">ระบบกลางสำหรับส่งลิงก์ของคุณเข้าคิว และรับลิงก์จากผู้เล่นคนอื่นโดยไม่ต้องสมัครสมาชิก ใช้รหัสผู้เยี่ยมชมแบบไม่ระบุตัวตน</p>
+  <label for="exchangeOwnUrl">ลิงก์เชิญของฉัน</label>
+  <input class="field" id="exchangeOwnUrl" type="url" inputmode="url" placeholder="วางลิงก์เชิญ Coin Master ของคุณ">
+  <div class="toolbar" style="margin-top:10px">
+   <button type="button" id="exchangeSubmit" disabled>ส่งลิงก์เข้าคิว</button>
+   <button type="button" class="secondary" id="exchangeClaim" disabled>รับลิงก์จากผู้เล่นอื่น</button>
+  </div>
+  <p class="note" id="exchangeMessage" aria-live="polite">กำลังเชื่อมต่อระบบกลาง...</p>
+  <div id="exchangeReceived" hidden>
+   <label>ลิงก์ที่ได้รับจากผู้เล่นอื่น</label>
+   <input class="field" id="exchangeReceivedUrl" readonly>
+   <div class="toolbar" style="margin-top:8px">
+    <a class="btn" id="exchangeOpen" href="#" target="_blank" rel="noopener">เปิดลิงก์</a>
+   </div>
+   <p class="note">การเปิดลิงก์ไม่ได้ยืนยันว่า Coin Master รับคำเชิญหรือให้รางวัลแล้ว</p>
+  </div>
+ </section>
+
  <section class="card" id="myInviteCard">
   <h2>🎮 ลิงก์เชิญเกมของฉัน</h2>
   <label for="myInviteUrl">ลิงก์เชิญ Coin Master จากบัญชีของฉัน</label>
@@ -118,6 +138,7 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
 <script>
 window.CM_SPIN_FIREBASE_CONFIG = {
   apiKey: "AIzaSyBIm9nFOvVW5CEW9YllAUjaRHhFmUxawrE",
@@ -348,7 +369,10 @@ try {
  }
  if(window.cmSpinAuth&&window.cmSpinDb){
   window.cmSpinAuth.onAuthStateChanged(async user=>{
-   cloudReady=false;setCloudUi(user);if(!user)return;
+   cloudReady=false;
+   // Anonymous sessions are used only for invite exchange, not personal Cloud Backup.
+   if(!user||user.isAnonymous){setCloudUi(null);if(user)cloudSyncInfo.textContent='โหมดแลกเปลี่ยนใช้รหัสผู้เยี่ยมชมแบบไม่ระบุตัวตน · Cloud Backup ส่วนตัวใช้ Google แยกต่างหาก';return;}
+   setCloudUi(user);
    try{const state=await cloudStateDoc().get();cloudReady=!!(state.exists&&state.data().migrated);setCloudUi(user);
     if(cloudReady){cloudSyncInfo.textContent='บัญชีนี้ตั้งค่า Cloud Backup แล้ว กำลังซิงก์ข้อมูลล่าสุด';await runCloudSync();}
    }catch(error){console.error('Cloud status check failed',error);cloudSyncInfo.textContent='ตรวจสอบสถานะ Cloud ไม่สำเร็จ: '+(error.code||'Firestore Rules');}
@@ -459,5 +483,6 @@ try {
  window.addEventListener('appinstalled',()=>{installBtn.hidden=true;toast('ติดตั้ง CM-SPIN แล้ว')});
 })();
 </script>
+<script src="./invite-exchange.js"></script>
 </body>
 </html>
