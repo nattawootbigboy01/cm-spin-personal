@@ -204,8 +204,11 @@ try {
    const activeLocal=records.filter(r=>!allDeleted.includes(String(r.id)));
    const activeRemote=remote.filter(r=>!allDeleted.includes(String(r.id)));
    const merged=mergeByUrl(activeLocal,activeRemote);
-   await writeCloudDeleted(allDeleted);await deleteCloudRecords(allDeleted);await writeCloudRecords(merged);
-   records=merged;applyingCloud=true;const localSaved=save();applyingCloud=false;if(localSaved)render();
+   records=merged;applyingCloud=true;const localSaved=save();applyingCloud=false;
+   if(!localSaved)throw Error('local-save-failed-before-cloud-sync');
+   const finalDeleted=[...new Set([...deletedIds,...remoteDeleted])];
+   await writeCloudDeleted(finalDeleted);await deleteCloudRecords(finalDeleted);await writeCloudRecords(merged);
+   render();
    cloudSyncInfo.textContent='ซิงก์สำเร็จ · '+records.length+' รายการ · '+new Date().toLocaleString('th-TH');
   }catch(error){console.error('Cloud sync failed',error);cloudSyncInfo.textContent='ซิงก์ไม่สำเร็จ: '+(error.code||error.message||'ตรวจสอบการเชื่อมต่อและ Firestore Rules');}
   finally{setCloudBusy(false);}
@@ -233,9 +236,13 @@ try {
    const invalid=records.filter(r=>!validUrl(r.url)).length;
    if(!confirm('ผลการรวมข้อมูล\nรายการในเครื่อง: '+records.length+'\nรายการบน Cloud: '+remote.length+'\nเพิ่มจากเครื่องเข้า Cloud: '+added+'\nURL ซ้ำที่รวมแล้ว: '+duplicate+'\nข้อมูลไม่ถูกต้อง: '+invalid+'\n\nยืนยันบันทึกชุดรวมนี้หรือไม่?')){setCloudBusy(false,'ยกเลิกแล้ว ข้อมูลเดิมยังไม่เปลี่ยนแปลง');return;}
    if(remote.length)await makeCloudSnapshot(remote,'ก่อนรวมข้อมูลครั้งแรก');
-   await writeCloudDeleted(allDeleted);await deleteCloudRecords(allDeleted);await writeCloudRecords(merged);
+   records=merged;applyingCloud=true;const localSaved=save();applyingCloud=false;
+   if(!localSaved)throw Error('local-save-failed-before-migration');
+   await writeCloudDeleted([...new Set([...deletedIds,...remoteDeleted])]);
+   await deleteCloudRecords([...new Set([...deletedIds,...remoteDeleted])]);
+   await writeCloudRecords(merged);
    await cloudStateDoc().set({migrated:true,migratedAt:firebase.firestore.FieldValue.serverTimestamp(),recordCount:merged.length});
-   records=merged;applyingCloud=true;const localSaved=save();applyingCloud=false;if(localSaved)render();cloudReady=true;
+   render();cloudReady=true;
    cloudSyncInfo.textContent='รวมข้อมูลสำเร็จ · เพิ่ม '+added+' · ซ้ำ '+duplicate+' · รวมทั้งหมด '+merged.length+' รายการ';toast('เริ่ม Cloud Backup สำเร็จ');
   }catch(error){console.error('Cloud migration failed',error);cloudSyncInfo.textContent='เริ่ม Cloud Backup ไม่สำเร็จ: '+(error.code||error.message||'ตรวจสอบ Firestore Rules');}
   finally{setCloudBusy(false);}
@@ -246,10 +253,12 @@ try {
   setCloudBusy(true,'กำลังสำรองข้อมูลก่อนกู้คืน...');
   try{
    await makeCloudSnapshot(records,'ก่อนกู้คืนลงเครื่อง');
-   const remote=await readCloudRecords();
-   if(!remote.length){cloudSyncInfo.textContent='ไม่พบรายการบน Cloud จึงไม่ได้เปลี่ยนข้อมูลในเครื่อง';return;}
+   const [remote,remoteDeleted]=await Promise.all([readCloudRecords(),readCloudDeleted()]);
+   const deletedSet=new Set([...deletedIds,...remoteDeleted].map(String));
+   const activeRemote=remote.filter(r=>r&&validUrl(r.url)&&!deletedSet.has(String(r.id)));
+   if(!activeRemote.length){cloudSyncInfo.textContent='ไม่พบรายการที่ยังใช้งานบน Cloud จึงไม่ได้เปลี่ยนข้อมูลในเครื่อง';return;}
    localStorage.setItem(BACKUP_KEY,JSON.stringify(records));
-   records=remote.filter(r=>validUrl(r.url)).map(normalizeRecord);
+   records=activeRemote.map(normalizeRecord);
    applyingCloud=true;const localSaved=save();applyingCloud=false;if(!localSaved)throw Error('local-save-failed');
    render();cloudSyncInfo.textContent='กู้คืนจาก Cloud สำเร็จ · '+records.length+' รายการ';toast('กู้คืนข้อมูลจาก Cloud แล้ว');
   }catch(error){console.error('Cloud restore failed',error);cloudSyncInfo.textContent='กู้คืนไม่สำเร็จ: '+(error.code||error.message||'ตรวจสอบพื้นที่จัดเก็บ');}
