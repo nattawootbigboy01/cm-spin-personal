@@ -100,7 +100,11 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
 <script>
 (()=> {
  const KEY='cm_spin_personal_v1';\n
- // Google sign-in foundation. Cloud writes stay disabled until sync migration is implemented and verified.
+ const BACKUP_KEY=KEY+'_previous';
+ const $=id=>document.getElementById(id);
+ let records=[], editing=null, lastSavedRecords=[];
+ const labels={pending:'รอดำเนินการ',working:'กำลังดำเนินการ',done:'เสร็จแล้ว',issue:'มีปัญหา'};
+ const categoryLabels={normal:'ธรรมดา',special:'พิเศษ'};\n // Google sign-in foundation. Cloud writes stay disabled until sync migration is implemented and verified.
  const cloudState=$('cloudState'), cloudMessage=$('cloudMessage');
  const signInButton=$('googleSignIn'), signOutButton=$('googleSignOut');
  function setCloudUi(user){
@@ -131,11 +135,7 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
   cloudMessage.textContent='โหลด Firebase SDK ไม่สำเร็จ ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่';
  }
 
- const BACKUP_KEY=KEY+'_previous';
- const $=id=>document.getElementById(id);
- let records=[], editing=null, lastSavedRecords=[];
- const labels={pending:'รอดำเนินการ',working:'กำลังดำเนินการ',done:'เสร็จแล้ว',issue:'มีปัญหา'};
- const categoryLabels={normal:'ธรรมดา',special:'พิเศษ'};
+
  function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',2200)}
  function normalizeRecord(r,index=0){const created=Number(r.created);return {id:String(r.id||('recovered-'+index+'-'+Date.now())),url:String(r.url).trim(),nickname:String(r.nickname||'').slice(0,80),category:['normal','special'].includes(r.category)?r.category:'normal',status:['pending','working','done','issue'].includes(r.status)?r.status:'pending',count:Math.max(0,Math.floor(Number(r.count)||0)),memo:String(r.memo||'').slice(0,500),created:Number.isFinite(created)&&created>0?created:Date.now()+index,updated:Number(r.updated)>0?Number(r.updated):(Number.isFinite(created)&&created>0?created:Date.now()+index)}}
  function save(){try{const old=localStorage.getItem(KEY),serialized=JSON.stringify(records);localStorage.setItem(KEY,serialized);lastSavedRecords=JSON.parse(serialized);if(old!==null){try{localStorage.setItem(BACKUP_KEY,old)}catch(backupError){console.warn('Previous snapshot could not be refreshed')}}return true}catch(e){records=JSON.parse(JSON.stringify(lastSavedRecords));toast('บันทึกไม่สำเร็จ พื้นที่จัดเก็บอาจเต็ม ข้อมูลเดิมยังคงอยู่');return false}}
