@@ -168,7 +168,7 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
  $('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({app:'CM-SPIN PERSONAL',version:1,exportedAt:new Date().toISOString(),records},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cm-spin-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('สร้างไฟล์สำรองแล้ว')};
  $('csvBtn').onclick=()=>{
   const cols=['ชื่อ','URL','ประเภท','สถานะ','จำนวน','หมายเหตุ','วันที่เพิ่ม','วันที่แก้ไข'];
-  const quote=v=>{let s=String(v??'');if(/^[\\s]*[=+@\\-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+  const quote=v=>{let s=String(v??'');if(/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
   const rows=records.map(x=>[x.nickname,x.url,categoryLabels[x.category]||x.category,labels[x.status]||x.status,x.count,x.memo,new Date(x.created).toLocaleString('th-TH'),new Date(x.updated||x.created).toLocaleString('th-TH')]);
   const csv='\ufeff'+[cols,...rows].map(row=>row.map(quote).join(',')).join('\r\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
