@@ -61,7 +61,7 @@ try {
     'https://www.facebook.com/share/example-two/',
     'https://www.facebook.com/share/example-one/?utm_source=test',
     'not-a-url'
-  ].join('\\n'));
+  ].join('\n'));
   await page.locator('#bulkAdd').click();
   assert.equal(await page.locator('#total').textContent(), '2');
   assert.match(await page.locator('#toast').textContent(), /เพิ่ม 1 · ซ้ำ 1 · ไม่ถูกต้อง 1/);
@@ -106,6 +106,7 @@ try {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(backup))
   });
+  await page.waitForFunction(() => document.querySelector('#total').textContent === '2');
   assert.equal(await page.locator('#total').textContent(), '2');
 
   // Copy all currently visible URLs.
