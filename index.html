@@ -369,7 +369,10 @@ try {
  }
  if(window.cmSpinAuth&&window.cmSpinDb){
   window.cmSpinAuth.onAuthStateChanged(async user=>{
-   cloudReady=false;setCloudUi(user);if(!user)return;
+   cloudReady=false;
+   // Anonymous sessions are used only for invite exchange, not personal Cloud Backup.
+   if(!user||user.isAnonymous){setCloudUi(null);if(user)cloudSyncInfo.textContent='โหมดแลกเปลี่ยนใช้รหัสผู้เยี่ยมชมแบบไม่ระบุตัวตน · Cloud Backup ส่วนตัวใช้ Google แยกต่างหาก';return;}
+   setCloudUi(user);
    try{const state=await cloudStateDoc().get();cloudReady=!!(state.exists&&state.data().migrated);setCloudUi(user);
     if(cloudReady){cloudSyncInfo.textContent='บัญชีนี้ตั้งค่า Cloud Backup แล้ว กำลังซิงก์ข้อมูลล่าสุด';await runCloudSync();}
    }catch(error){console.error('Cloud status check failed',error);cloudSyncInfo.textContent='ตรวจสอบสถานะ Cloud ไม่สำเร็จ: '+(error.code||'Firestore Rules');}
