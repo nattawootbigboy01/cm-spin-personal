@@ -79,12 +79,16 @@ try {
   assert.equal(await page.locator('#working').textContent(), '1');
 
   // CSV export must neutralize formula-like cells.
+  const second = page.locator('.item').filter({ hasText: 'example-two' });
+  await second.locator('[data-act=edit]').click();
+  await page.locator('#nickname').fill('=2+2');
+  await page.locator('#linkForm button[type=submit]').click();
   const csvDownloadPromise = page.waitForEvent('download');
   await page.locator('#csvBtn').click();
   const csvDownload = await csvDownloadPromise;
   const csvPath = await csvDownload.path();
   const csv = fs.readFileSync(csvPath, 'utf8');
-  assert.match(csv, /'=1\+1/, 'CSV formula prefixes must be neutralized');
+  assert.match(csv, /'=2\+2/, 'CSV formula prefixes must be neutralized');
 
   // JSON backup export and import round-trip.
   const jsonDownloadPromise = page.waitForEvent('download');
