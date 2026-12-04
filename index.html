@@ -39,6 +39,19 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
   <div class="stat"><small>มีปัญหา</small><strong id="issue">0</strong><div class="hint">รายการที่ต้องตรวจสอบ</div></div>
  </section>
 
+ <section class="card" id="myInviteCard">
+  <h2>🎮 ลิงก์เชิญเกมของฉัน</h2>
+  <label for="myInviteUrl">ลิงก์เชิญ Coin Master จากบัญชีของฉัน</label>
+  <input class="field" id="myInviteUrl" type="url" inputmode="url" placeholder="วางลิงก์เชิญเกมของคุณ https://..." autocomplete="url">
+  <div class="toolbar" style="margin-top:10px">
+   <button type="button" id="saveMyInviteBtn">บันทึกลิงก์ของฉัน</button>
+   <button type="button" class="secondary" id="copyMyInviteBtn" disabled>คัดลอก</button>
+   <button type="button" class="secondary" id="shareMyInviteBtn" disabled>แชร์ให้เพื่อน</button>
+   <button type="button" class="ghost" id="openMyInviteBtn" disabled>เปิดลิงก์</button>
+  </div>
+  <p class="note" id="myInviteStatus">บันทึกลิงก์เชิญจาก Coin Master ของคุณ แล้วใช้ปุ่มแชร์เพื่อส่งให้เพื่อนเข้าร่วมเกม ลิงก์นี้แยกจากรายการลิงก์เพื่อนด้านล่าง</p>
+ </section>
+
  <section class="card">
   <h2 id="formTitle">＋ เพิ่มลิงก์เข้าระบบ</h2>
   <form id="linkForm">
@@ -127,8 +140,11 @@ try {
 (()=> {
  const KEY='cm_spin_personal_v1';
  const BACKUP_KEY=KEY+'_previous';
+ const MY_INVITE_KEY='cm_spin_my_invite_link_v1';
+ const MY_INVITE_UPDATED_KEY=MY_INVITE_KEY+'_updated';
  const $=id=>document.getElementById(id);
  let records=[], editing=null, lastSavedRecords=[], deletedIds=[];
+ let myInviteLink='', myInviteUpdated=0;
  const labels={pending:'รอดำเนินการ',working:'กำลังดำเนินการ',done:'เสร็จแล้ว',issue:'มีปัญหา'};
  const categoryLabels={normal:'ธรรมดา',special:'พิเศษ'};
  // Google sign-in and account-scoped Cloud Backup.
@@ -141,6 +157,7 @@ try {
  const cloudBackups=()=>window.cmSpinDb.collection('users').doc(cloudUser.uid).collection('backups');
  const cloudDeleted=()=>window.cmSpinDb.collection('users').doc(cloudUser.uid).collection('deleted');
  const cloudStateDoc=()=>window.cmSpinDb.collection('users').doc(cloudUser.uid).collection('meta').doc('sync');
+ const cloudMyInviteDoc=()=>window.cmSpinDb.collection('users').doc(cloudUser.uid).collection('settings').doc('myInviteLink');
  function setCloudUi(user){
   cloudUser=user||null;
   const connected=!!cloudUser;
@@ -154,6 +171,68 @@ try {
  }
  function setCloudBusy(value,message){
   cloudBusy=value;if(message)cloudSyncInfo.textContent=message;setCloudUi(cloudUser);
+ }
+ function renderMyInviteUi(){
+  const input=$('myInviteUrl');
+  if(input&&input.value!==myInviteLink)input.value=myInviteLink;
+  const valid=validUrl(myInviteLink);
+  ['copyMyInviteBtn','shareMyInviteBtn','openMyInviteBtn'].forEach(id=>$(id).disabled=!valid);
+  $('myInviteStatus').textContent=valid
+   ?'บันทึกลิงก์แล้ว · ใช้ “แชร์ให้เพื่อน” เพื่อส่งลิงก์เชิญเกมของคุณ'
+   :'ใส่ลิงก์เชิญจาก Coin Master ของคุณ แล้วกดบันทึก จากนั้นแชร์ให้เพื่อนได้';
+ }
+ function loadMyInviteLink(){
+  try{myInviteLink=String(localStorage.getItem(MY_INVITE_KEY)||'').trim();myInviteUpdated=Number(localStorage.getItem(MY_INVITE_UPDATED_KEY))||0;}
+  catch(error){myInviteLink='';myInviteUpdated=0;}
+  if(!validUrl(myInviteLink)){myInviteLink='';myInviteUpdated=0;}
+  renderMyInviteUi();
+ }
+ function saveMyInviteLocal(url,updated){
+  myInviteLink=url;myInviteUpdated=Number(updated)||Date.now();
+  localStorage.setItem(MY_INVITE_KEY,myInviteLink);
+  localStorage.setItem(MY_INVITE_UPDATED_KEY,String(myInviteUpdated));
+  renderMyInviteUi();
+ }
+ async function syncMyInviteLinkWithCloud(){
+  if(!cloudUser||!cloudReady)return;
+  const ref=cloudMyInviteDoc(),snap=await ref.get();
+  if(snap.exists){
+   const remote=snap.data()||{},remoteUrl=String(remote.url||'').trim(),remoteUpdated=Number(remote.updated)||0;
+   if(validUrl(remoteUrl)&&(remoteUpdated>myInviteUpdated||!validUrl(myInviteLink))){
+    saveMyInviteLocal(remoteUrl,remoteUpdated||Date.now());
+   }else if(validUrl(myInviteLink)){
+    await ref.set({url:myInviteLink,updated:myInviteUpdated||Date.now(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   }
+  }else if(validUrl(myInviteLink)){
+   await ref.set({url:myInviteLink,updated:myInviteUpdated||Date.now(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  }
+ }
+ async function saveMyInvite(){
+  const url=$('myInviteUrl').value.trim();
+  if(!validUrl(url)){toast('กรุณาวางลิงก์เชิญเกมที่ถูกต้อง');return;}
+  try{
+   saveMyInviteLocal(url,Date.now());
+   if(cloudUser&&cloudReady)await cloudMyInviteDoc().set({url,updated:myInviteUpdated,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   $('myInviteStatus').textContent=cloudUser&&cloudReady?'บันทึกลิงก์แล้ว และสำรองขึ้น Cloud แล้ว':'บันทึกไว้ในอุปกรณ์นี้แล้ว · จะสำรองขึ้น Cloud หลังตั้งค่า Cloud Backup';
+   toast('บันทึกลิงก์เกมของฉันแล้ว');
+  }catch(error){
+   console.error('Saving own invite link failed',error);
+   $('myInviteStatus').textContent='บันทึกในเครื่องแล้ว แต่สำรอง Cloud ไม่สำเร็จ: '+(error.code||'ตรวจสอบการเชื่อมต่อ');
+   toast('บันทึกในเครื่องแล้ว แต่ Cloud ยังไม่สำเร็จ');
+  }
+ }
+ async function copyMyInvite(){
+  if(!validUrl(myInviteLink))return;
+  try{await navigator.clipboard.writeText(myInviteLink);toast('คัดลอกลิงก์เชิญของคุณแล้ว');}
+  catch(error){$('myInviteUrl').focus();$('myInviteUrl').select();toast('เลือก URL แล้ว กดคัดลอกได้เลย');}
+ }
+ async function shareMyInvite(){
+  if(!validUrl(myInviteLink))return;
+  const shareData={title:'Coin Master',text:'มาเล่น Coin Master กับฉัน กดลิงก์นี้เพื่อเข้าร่วมเกม',url:myInviteLink};
+  if(navigator.share){
+   try{await navigator.share(shareData);toast('เปิดเมนูแชร์แล้ว');}
+   catch(error){if(error.name!=='AbortError')toast('แชร์ไม่สำเร็จ ลองใช้ปุ่มคัดลอก');}
+  }else{await copyMyInvite();}
  }
  function recordDocId(id){return encodeURIComponent(String(id)).replace(/%/g,'_')}
  function toCloudRecord(r){return {...normalizeRecord(r),url:String(r.url).trim(),updated:Number(r.updated)||Number(r.created)||Date.now()}}
@@ -208,6 +287,7 @@ try {
    if(!localSaved)throw Error('local-save-failed-before-cloud-sync');
    const finalDeleted=[...new Set([...deletedIds,...remoteDeleted])];
    await writeCloudDeleted(finalDeleted);await deleteCloudRecords(finalDeleted);await writeCloudRecords(merged);
+   await syncMyInviteLinkWithCloud();
    render();
    cloudSyncInfo.textContent='ซิงก์สำเร็จ · '+records.length+' รายการ · '+new Date().toLocaleString('th-TH');
   }catch(error){console.error('Cloud sync failed',error);cloudSyncInfo.textContent='ซิงก์ไม่สำเร็จ: '+(error.code||error.message||'ตรวจสอบการเชื่อมต่อและ Firestore Rules');}
@@ -241,6 +321,7 @@ try {
    await writeCloudDeleted([...new Set([...deletedIds,...remoteDeleted])]);
    await deleteCloudRecords([...new Set([...deletedIds,...remoteDeleted])]);
    await writeCloudRecords(merged);
+   await syncMyInviteLinkWithCloud();
    await cloudStateDoc().set({migrated:true,migratedAt:firebase.firestore.FieldValue.serverTimestamp(),recordCount:merged.length});
    render();cloudReady=true;
    cloudSyncInfo.textContent='รวมข้อมูลสำเร็จ · เพิ่ม '+added+' · ซ้ำ '+duplicate+' · รวมทั้งหมด '+merged.length+' รายการ';toast('เริ่ม Cloud Backup สำเร็จ');
@@ -260,6 +341,7 @@ try {
    localStorage.setItem(BACKUP_KEY,JSON.stringify(records));
    records=activeRemote.map(normalizeRecord);
    applyingCloud=true;const localSaved=save();applyingCloud=false;if(!localSaved)throw Error('local-save-failed');
+   await syncMyInviteLinkWithCloud();
    render();cloudSyncInfo.textContent='กู้คืนจาก Cloud สำเร็จ · '+records.length+' รายการ';toast('กู้คืนข้อมูลจาก Cloud แล้ว');
   }catch(error){console.error('Cloud restore failed',error);cloudSyncInfo.textContent='กู้คืนไม่สำเร็จ: '+(error.code||error.message||'ตรวจสอบพื้นที่จัดเก็บ');}
   finally{setCloudBusy(false);}
@@ -277,6 +359,10 @@ try {
  }else{signInButton.disabled=true;migrateButton.disabled=true;syncButton.disabled=true;restoreButton.disabled=true;cloudMessage.textContent='โหลด Firebase SDK ไม่สำเร็จ ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่';}
 
 
+ $('saveMyInviteBtn').addEventListener('click',saveMyInvite);
+ $('copyMyInviteBtn').addEventListener('click',copyMyInvite);
+ $('shareMyInviteBtn').addEventListener('click',shareMyInvite);
+ $('openMyInviteBtn').addEventListener('click',()=>{if(validUrl(myInviteLink))window.open(myInviteLink,'_blank','noopener,noreferrer')});
  function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',2200)}
  function normalizeRecord(r,index=0){const created=Number(r.created);return {id:String(r.id||('recovered-'+index+'-'+Date.now())),url:String(r.url).trim(),nickname:String(r.nickname||'').slice(0,80),category:['normal','special'].includes(r.category)?r.category:'normal',status:['pending','working','done','issue'].includes(r.status)?r.status:'pending',count:Math.max(0,Math.floor(Number(r.count)||0)),memo:String(r.memo||'').slice(0,500),created:Number.isFinite(created)&&created>0?created:Date.now()+index,updated:Number(r.updated)>0?Number(r.updated):(Number.isFinite(created)&&created>0?created:Date.now()+index)}}
  function save(){try{const old=localStorage.getItem(KEY),serialized=JSON.stringify(records);const currentIds=new Set(records.map(r=>String(r.id)));for(const prior of lastSavedRecords)if(!currentIds.has(String(prior.id))&&!deletedIds.includes(String(prior.id)))deletedIds.push(String(prior.id));localStorage.setItem(KEY,serialized);localStorage.setItem(KEY+'_deleted',JSON.stringify(deletedIds));lastSavedRecords=JSON.parse(serialized);if(old!==null){try{localStorage.setItem(BACKUP_KEY,old)}catch(backupError){console.warn('Previous snapshot could not be refreshed')}}if(cloudUser&&cloudReady&&!applyingCloud)scheduleCloudSync();return true}catch(e){records=JSON.parse(JSON.stringify(lastSavedRecords));toast('บันทึกไม่สำเร็จ พื้นที่จัดเก็บอาจเต็ม ข้อมูลเดิมยังคงอยู่');return false}}
@@ -348,7 +434,7 @@ try {
    case 'delete':if(confirm('ลบรายการนี้ออกจากเครื่องหรือไม่?')){records=records.filter(r=>r.id!==x.id);if(save())toast('ลบรายการแล้ว');render()}break;
   }
  });
- $('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({app:'CM-SPIN PERSONAL',version:1,exportedAt:new Date().toISOString(),records},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cm-spin-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('สร้างไฟล์สำรองแล้ว')};
+ $('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({app:'CM-SPIN PERSONAL',version:2,exportedAt:new Date().toISOString(),myInviteLink,records},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cm-spin-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('สร้างไฟล์สำรองแล้ว')};
  $('csvBtn').onclick=()=>{
   const cols=['ชื่อ','URL','ประเภท','สถานะ','จำนวน','หมายเหตุ','วันที่เพิ่ม','วันที่แก้ไข'];
   const quote=v=>{let s=String(v??'');if(/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
@@ -358,9 +444,9 @@ try {
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cm-spin-list-'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('ส่งออกรายการ CSV แล้ว');
  };
  $('importBtn').onclick=()=>$('importFile').click();
- $('importFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>10*1024*1024)throw Error('too large');const obj=JSON.parse(await f.text()),incoming=Array.isArray(obj)?obj:obj.records;if(!Array.isArray(incoming))throw Error('bad format');if(!confirm(`ตรวจพบข้อมูล ${incoming.length} รายการ ต้องการรวมเข้ากับรายการปัจจุบันหรือไม่? รายการ URL ซ้ำจะไม่ถูกนำเข้าทับของเดิม`))return;const map=new Map(records.map(r=>[normalizeUrl(r.url),r])),ids=new Set(records.map(r=>String(r.id)));let added=0,duplicate=0,invalid=0;for(const r of incoming){if(!r||typeof r!=='object'||!validUrl(String(r.url||''))){invalid++;continue}const url=String(r.url).trim(),key=normalizeUrl(url);if(!key||map.has(key)){duplicate++;continue}let id=String(r.id||'');if(!id||ids.has(id))id=Date.now().toString(36)+Math.random().toString(36).slice(2,9);ids.add(id);const status=['pending','working','done','issue'].includes(r.status)?r.status:'pending',category=['normal','special'].includes(r.category)?r.category:'normal',created=Number(r.created)||Date.now();map.set(key,{id,url,nickname:String(r.nickname||'').slice(0,80),category,status,count:Math.max(0,Number(r.count)||0),memo:String(r.memo||'').slice(0,500),created,updated:Number(r.updated)||created});added++}records=[...map.values()];if(save()){render();toast('นำเข้า '+added+' · URL ซ้ำ '+duplicate+' · ไม่ถูกต้อง '+invalid)}else render()}catch(err){toast('ไฟล์สำรองไม่ถูกต้อง หรือมีขนาดเกิน 10 MB')}finally{e.target.value=''}});
+ $('importFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>10*1024*1024)throw Error('too large');const obj=JSON.parse(await f.text()),incoming=Array.isArray(obj)?obj:obj.records;if(!Array.isArray(incoming))throw Error('bad format');if(obj&&typeof obj==='object'&&validUrl(String(obj.myInviteLink||''))&&!validUrl(myInviteLink)){saveMyInviteLocal(String(obj.myInviteLink).trim(),Date.now());}if(!confirm(`ตรวจพบข้อมูล ${incoming.length} รายการ ต้องการรวมเข้ากับรายการปัจจุบันหรือไม่? รายการ URL ซ้ำจะไม่ถูกนำเข้าทับของเดิม`))return;const map=new Map(records.map(r=>[normalizeUrl(r.url),r])),ids=new Set(records.map(r=>String(r.id)));let added=0,duplicate=0,invalid=0;for(const r of incoming){if(!r||typeof r!=='object'||!validUrl(String(r.url||''))){invalid++;continue}const url=String(r.url).trim(),key=normalizeUrl(url);if(!key||map.has(key)){duplicate++;continue}let id=String(r.id||'');if(!id||ids.has(id))id=Date.now().toString(36)+Math.random().toString(36).slice(2,9);ids.add(id);const status=['pending','working','done','issue'].includes(r.status)?r.status:'pending',category=['normal','special'].includes(r.category)?r.category:'normal',created=Number(r.created)||Date.now();map.set(key,{id,url,nickname:String(r.nickname||'').slice(0,80),category,status,count:Math.max(0,Number(r.count)||0),memo:String(r.memo||'').slice(0,500),created,updated:Number(r.updated)||created});added++}records=[...map.values()];if(save()){render();toast('นำเข้า '+added+' · URL ซ้ำ '+duplicate+' · ไม่ถูกต้อง '+invalid)}else render()}catch(err){toast('ไฟล์สำรองไม่ถูกต้อง หรือมีขนาดเกิน 10 MB')}finally{e.target.value=''}});
  $('restoreBtn').onclick=()=>{try{const old=JSON.parse(localStorage.getItem(BACKUP_KEY)||'null');if(!Array.isArray(old)){toast('ยังไม่มีข้อมูลสำรองก่อนหน้า');return}if(!confirm('กู้คืนข้อมูลชุดก่อนหน้า? รายการปัจจุบันจะถูกแทนที่'))return;records=old.filter(r=>r&&typeof r==='object'&&validUrl(r.url)).map(normalizeRecord);if(save()){render();toast('กู้คืนข้อมูลชุดก่อนหน้าแล้ว')}else render()}catch(e){toast('ข้อมูลสำรองก่อนหน้าเสียหาย')}};
- load();render();
+ load();loadMyInviteLink();render();
  // ขอพื้นที่จัดเก็บแบบคงทน หากเบราว์เซอร์รองรับ
  if(navigator.storage?.persist){navigator.storage.persist().then(ok=>{if(ok)console.info('Persistent storage granted')}).catch(()=>{});}
  // ลงทะเบียนไฟล์ออฟไลน์
