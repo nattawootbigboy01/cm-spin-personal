@@ -108,24 +108,47 @@ try {
   });
   assert.equal(await page.locator('#total').textContent(), '2');
 
-  // Previous-snapshot restore should revert the most recent addition.
-  await page.locator('#url').fill('https://www.facebook.com/share/example-three/');
-  await page.locator('#nickname').fill('Third record');
-  await page.locator('#linkForm button[type=submit]').click();
+  // Copy all currently visible URLs.
+  await page.locator('#copyVisibleBtn').click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(copied, /example-one/);
+  assert.match(copied, /example-two/);
+
+  // Simulate storage quota exhaustion: no saved data is lost and bulk input remains.
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    window.__restoreStorage = () => { Storage.prototype.setItem = original; };
+    Storage.prototype.setItem = function(key, value) {
+      if (key === 'cm_spin_personal_v1') throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      return original.call(this, key, value);
+    };
+  });
+  await page.locator('#bulkUrls').fill('https://www.facebook.com/share/example-three/');
+  await page.locator('#bulkAdd').click();
+  assert.equal(await page.locator('#total').textContent(), '2');
+  assert.match(await page.locator('#bulkUrls').inputValue(), /example-three/);
+  await page.evaluate(() => window.__restoreStorage());
+
+  // Retry, delete, and restore the deleted record from the previous snapshot.
+  await page.locator('#bulkAdd').click();
   assert.equal(await page.locator('#total').textContent(), '3');
+  const third = page.locator('.item').filter({ hasText: 'example-three' });
+  page.once('dialog', dialog => dialog.accept());
+  await third.locator('[data-act=delete]').click();
+  assert.equal(await page.locator('#total').textContent(), '2');
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#restoreBtn').click();
-  assert.equal(await page.locator('#total').textContent(), '2');
+  assert.equal(await page.locator('#total').textContent(), '3');
 
   // Reload persistence and offline app-shell fallback.
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 10000 });
-  assert.equal(await page.locator('#total').textContent(), '2');
+  assert.equal(await page.locator('#total').textContent(), '3');
   await context.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('h1').waitFor();
-  assert.equal(await page.locator('#total').textContent(), '2');
+  assert.equal(await page.locator('#total').textContent(), '3');
   await context.setOffline(false);
 
   assert.deepEqual(errors, [], 'Browser must not report uncaught page errors');
