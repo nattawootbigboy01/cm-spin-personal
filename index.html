@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171329">
+<title>CM-SPIN PERSONAL</title>
+<style>
+:root{--bg:#0d0b16;--panel:#171426;--panel2:#211d34;--line:#342e4b;--text:#f5f2ff;--muted:#aaa3bd;--purple:#9a78ff;--purple2:#6846d8;--green:#48d6a0;--yellow:#ffc96b;--red:#ff7d91}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#21183b 0,#0d0b16 55%);color:var(--text);font:15px system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+header{padding:22px 16px 14px;max-width:900px;margin:auto} .brand{font-size:12px;letter-spacing:3px;color:#c4b4ff;font-weight:800}.headrow{display:flex;align-items:center;justify-content:space-between;gap:10px}h1{font-size:25px;margin:5px 0 2px;letter-spacing:.4px}.sub{color:var(--muted);font-size:12px}
+main{max-width:900px;margin:auto;padding:0 14px 40px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0}.stat,.card{background:linear-gradient(145deg,#1c1930,#151222);border:1px solid var(--line);border-radius:17px;padding:14px}.stat small{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;font-size:27px;margin-top:3px}.stat .hint{font-size:11px;color:var(--muted)}
+.card{margin:12px 0}.card h2{font-size:16px;margin:0 0 12px}.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}.between{justify-content:space-between}.field{width:100%;background:#100e1b;border:1px solid #3a3451;border-radius:11px;padding:12px;color:var(--text);font:inherit;outline:none}.field:focus{border-color:var(--purple)}textarea.field{resize:vertical;min-height:88px}label{display:block;font-size:12px;color:var(--muted);margin:9px 0 5px}
+button,.btn{border:0;border-radius:11px;padding:11px 13px;font:600 13px system-ui;cursor:pointer;background:var(--purple2);color:white}.btn.secondary,button.secondary{background:#2a2540;border:1px solid #494064}.btn.ghost,button.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}button.danger{background:#492333;color:#ffc3cd}.btn:active,button:active{transform:scale(.98)}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.full{grid-column:1/-1}.toolbar{display:flex;gap:8px;flex-wrap:wrap}.toolbar button{flex:1}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}.filters .search{grid-column:1/-1}
+.item{border:1px solid var(--line);border-radius:13px;padding:12px;margin-top:9px;background:#131120}.itemtop{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.itemname{font-weight:700;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:11px;margin-top:4px;overflow-wrap:anywhere}.pill{font-size:10px;border-radius:99px;padding:4px 8px;white-space:nowrap;background:#332a4d;color:#d7c9ff}.pill.done{background:#153c32;color:#7ce6bd}.pill.progress{background:#44351b;color:#ffd58d}.pill.issue{background:#492333;color:#ffabb9}
+.itemactions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.itemactions button{padding:8px 10px;font-size:11px}.empty{text-align:center;color:var(--muted);padding:22px 8px;font-size:13px}
+.note{font-size:11px;color:var(--muted);line-height:1.55}.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#eee9ff;color:#211735;padding:10px 15px;border-radius:99px;font-size:12px;font-weight:700;box-shadow:0 8px 30px #0008;display:none;z-index:5;max-width:90vw}
+footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
+@media(min-width:650px){.grid{grid-template-columns:repeat(4,1fr)}.formgrid{grid-template-columns:repeat(4,1fr)}.filters{grid-template-columns:2fr 1fr 1fr}.filters .search{grid-column:auto}}
+</style>
+</head>
+<body>
+<header>
+ <div class="headrow"><div><div class="brand">CM-SPIN / PERSONAL TOOL</div><h1>LINK MANAGER</h1><div class="sub">จัดคิวลิงก์และติดตามงานส่วนตัว</div></div><span class="pill">PERSONAL MODE</span></div>
+</header>
+<main>
+ <section class="grid">
+  <div class="stat"><small>ลิงก์ทั้งหมด</small><strong id="total">0</strong><div class="hint">รายการที่บันทึกไว้</div></div>
+  <div class="stat"><small>รอดำเนินการ</small><strong id="pending">0</strong><div class="hint">ยังไม่เริ่ม</div></div>
+  <div class="stat"><small>กำลังดำเนินการ</small><strong id="working">0</strong><div class="hint">อยู่ระหว่างตรวจสอบ</div></div>
+  <div class="stat"><small>เสร็จแล้ว</small><strong id="done">0</strong><div class="hint">ทำเครื่องหมายเสร็จ</div></div>
+ </section>
+
+ <section class="card">
+  <h2 id="formTitle">＋ เพิ่มลิงก์เข้าระบบ</h2>
+  <form id="linkForm">
+   <div class="formgrid">
+    <div class="full"><label for="url">ลิงก์เชิญ / URL *</label><input class="field" id="url" type="url" placeholder="https://..." required></div>
+    <div><label for="nickname">ชื่อหรือหมายเหตุ</label><input class="field" id="nickname" maxlength="80" placeholder="เช่น ลิงก์จากเพื่อน"></div>
+    <div><label for="category">ประเภทคิว</label><select class="field" id="category"><option value="normal">ลิงก์ธรรมดา</option><option value="special">ลิงก์พิเศษ</option></select></div>
+    <div><label for="status">สถานะ</label><select class="field" id="status"><option value="pending">รอดำเนินการ</option><option value="working">กำลังดำเนินการ</option><option value="done">เสร็จแล้ว</option><option value="issue">มีปัญหา</option></select></div>
+    <div><label for="count">จำนวน / รอบ (ถ้ามี)</label><input class="field" id="count" type="number" min="0" step="1" placeholder="ไม่ระบุก็ได้"></div>
+    <div class="full"><label for="memo">บันทึกเพิ่มเติม</label><textarea class="field" id="memo" maxlength="500" placeholder="รายละเอียดที่ต้องการจำ..."></textarea></div>
+    <div class="full toolbar"><button type="submit" id="saveBtn">บันทึกลิงก์</button><button type="button" class="secondary" id="cancelEdit" hidden>ยกเลิกแก้ไข</button></div>
+   </div>
+  </form>
+  <p class="note">ระบบนี้จัดเก็บและติดตามลิงก์เท่านั้น ไม่ได้ส่งคำเชิญ เพิ่มเพื่อน หรือทำงานภายในเกมโดยอัตโนมัติ</p>
+ </section>
+
+ <section class="card">
+  <div class="row between"><h2>▤ รายการคิวของฉัน</h2><span class="pill" id="shown">0 รายการ</span></div>
+  <div class="filters">
+   <input class="field search" id="search" placeholder="ค้นหาชื่อ ลิงก์ หรือหมายเหตุ">
+   <select class="field" id="filterCategory"><option value="all">ทุกประเภท</option><option value="normal">ธรรมดา</option><option value="special">พิเศษ</option></select>
+   <select class="field" id="filterStatus"><option value="all">ทุกสถานะ</option><option value="pending">รอดำเนินการ</option><option value="working">กำลังดำเนินการ</option><option value="done">เสร็จแล้ว</option><option value="issue">มีปัญหา</option></select>
+  </div>
+  <div id="list"></div>
+ </section>
+
+ <section class="card">
+  <h2>⇧ สำรองและกู้คืนข้อมูล</h2>
+  <div class="toolbar"><button id="exportBtn">ส่งออกไฟล์สำรอง</button><button class="secondary" id="importBtn">นำเข้าไฟล์สำรอง</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>
+  <p class="note">ข้อมูลเก็บในเบราว์เซอร์ของอุปกรณ์นี้ หากล้างข้อมูลเว็บไซต์ เปลี่ยนเบราว์เซอร์ หรือเปลี่ยนเครื่อง ข้อมูลอาจหายได้ ควรส่งออกไฟล์สำรองเป็นประจำ</p>
+ </section>
+ <footer>CM-SPIN PERSONAL · ข้อมูลอยู่ในอุปกรณ์ของคุณ</footer>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+(()=> {
+ const KEY='cm_spin_personal_v1';
+ const $=id=>document.getElementById(id);
+ let records=[], editing=null;
+ const labels={pending:'รอดำเนินการ',working:'กำลังดำเนินการ',done:'เสร็จแล้ว',issue:'มีปัญหา'};
+ const categoryLabels={normal:'ธรรมดา',special:'พิเศษ'};
+ function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',2200)}
+ function save(){try{localStorage.setItem(KEY,JSON.stringify(records))}catch(e){toast('บันทึกไม่สำเร็จ พื้นที่จัดเก็บอาจเต็ม')}}
+ function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');records=Array.isArray(v)?v:[]}catch(e){records=[]}}
+ function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+ function validUrl(value){try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)}catch(e){return false}}
+ function resetForm(){editing=null;$('linkForm').reset();$('formTitle').textContent='＋ เพิ่มลิงก์เข้าระบบ';$('saveBtn').textContent='บันทึกลิงก์';$('cancelEdit').hidden=true}
+ function render(){
+  $('total').textContent=records.length;
+  $('pending').textContent=records.filter(x=>x.status==='pending').length;
+  $('working').textContent=records.filter(x=>x.status==='working').length;
+  $('done').textContent=records.filter(x=>x.status==='done').length;
+  const q=$('search').value.trim().toLowerCase(),cat=$('filterCategory').value,st=$('filterStatus').value;
+  const arr=records.filter(x=>(cat==='all'||x.category===cat)&&(st==='all'||x.status===st)&&(!q||[x.url,x.nickname,x.memo].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.created-b.created);
+  $('shown').textContent=arr.length+' รายการ';
+  if(!arr.length){$('list').innerHTML='<div class="empty">ยังไม่มีรายการที่ตรงกับเงื่อนไข<br>เพิ่มลิงก์รายการแรกได้จากแบบฟอร์มด้านบน</div>';return}
+  $('list').innerHTML=arr.map(x=>`<article class="item">
+   <div class="itemtop"><div><div class="itemname">${safe(x.nickname||'ไม่มีชื่อรายการ')}</div><div class="meta">${safe(categoryLabels[x.category]||'ธรรมดา')} · คิว #${safe(x.id.slice(-6))}${x.count?` · จำนวน ${safe(x.count)}`:''}</div></div><span class="pill ${safe(x.status)}">${safe(labels[x.status]||'รอดำเนินการ')}</span></div>
+   <div class="meta">${safe(x.url)}</div>${x.memo?`<div class="meta">บันทึก: ${safe(x.memo)}</div>`:''}
+   <div class="meta">เพิ่มเมื่อ ${new Date(x.created).toLocaleString('th-TH')}</div>
+   <div class="itemactions"><button data-act="open" data-id="${safe(x.id)}">เปิดลิงก์</button><button class="secondary" data-act="copy" data-id="${safe(x.id)}">คัดลอก</button><button class="secondary" data-act="next" data-id="${safe(x.id)}">เปลี่ยนสถานะ</button><button class="ghost" data-act="edit" data-id="${safe(x.id)}">แก้ไข</button><button class="danger" data-act="delete" data-id="${safe(x.id)}">ลบ</button></div>
+  </article>`).join('');
+ }
+ $('linkForm').addEventListener('submit',e=>{
+  e.preventDefault();const url=$('url').value.trim();if(!validUrl(url)){toast('กรุณาใส่ URL ที่ถูกต้อง');return}
+  const now=Date.now(),data={url,nickname:$('nickname').value.trim(),category:$('category').value,status:$('status').value,count:$('count').value?Number($('count').value):0,memo:$('memo').value.trim()};
+  if(editing){const i=records.findIndex(x=>x.id===editing);if(i>=0)records[i]={...records[i],...data,updated:now};toast('บันทึกการแก้ไขแล้ว')}
+  else{records.push({...data,id:now.toString(36)+Math.random().toString(36).slice(2,7),created:now,updated:now});toast('เพิ่มลิงก์เข้าคิวแล้ว')}
+  save();resetForm();render();
+ });
+ $('cancelEdit').onclick=resetForm;
+ ['search','filterCategory','filterStatus'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
+ $('list').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-act]');if(!b)return;const x=records.find(r=>r.id===b.dataset.id);if(!x)return;
+  switch(b.dataset.act){
+   case 'open':window.open(x.url,'_blank','noopener,noreferrer');break;
+   case 'copy':try{await navigator.clipboard.writeText(x.url);toast('คัดลอกลิงก์แล้ว')}catch(err){toast('คัดลอกไม่ได้ กรุณาเปิดลิงก์แล้วคัดลอกจากแถบที่อยู่')}break;
+   case 'next':x.status=({pending:'working',working:'done',done:'pending',issue:'working'})[x.status]||'pending';x.updated=Date.now();save();render();toast('เปลี่ยนสถานะเป็น '+labels[x.status]);break;
+   case 'edit':editing=x.id;$('url').value=x.url;$('nickname').value=x.nickname;$('category').value=x.category;$('status').value=x.status;$('count').value=x.count||'';$('memo').value=x.memo||'';$('formTitle').textContent='✎ แก้ไขรายการ';$('saveBtn').textContent='บันทึกการแก้ไข';$('cancelEdit').hidden=false;window.scrollTo({top:0,behavior:'smooth'});break;
+   case 'delete':if(confirm('ลบรายการนี้ออกจากเครื่องหรือไม่?')){records=records.filter(r=>r.id!==x.id);save();render();toast('ลบรายการแล้ว')}break;
+  }
+ });
+ $('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({app:'CM-SPIN PERSONAL',version:1,exportedAt:new Date().toISOString(),records},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cm-spin-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('สร้างไฟล์สำรองแล้ว')};
+ $('importBtn').onclick=()=>$('importFile').click();
+ $('importFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text()),incoming=Array.isArray(obj)?obj:obj.records;if(!Array.isArray(incoming))throw Error();if(!confirm(`นำเข้า ${incoming.length} รายการ? รายการเดิมที่มี ID ซ้ำจะถูกแทนที่`))return;const map=new Map(records.map(r=>[r.id,r]));incoming.forEach(r=>{if(r&&r.id&&validUrl(r.url))map.set(String(r.id),{...r,id:String(r.id)})});records=[...map.values()];save();render();toast('นำเข้าข้อมูลแล้ว')}catch(err){toast('ไฟล์สำรองไม่ถูกต้อง')}finally{e.target.value=''}});
+ load();render();
+})();
+</script>
+</body>
+</html>
