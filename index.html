@@ -184,7 +184,7 @@ try {
   const snap=await cloudRecords().get();return snap.docs.map(d=>d.data()).filter(r=>r&&typeof r==='object');
  }
  async function readCloudDeleted(){
-  const snap=await cloudDeleted().get();return snap.docs.map(d=>d.id);
+  const snap=await cloudDeleted().get();return snap.docs.map(d=>(d.data()&&d.data().id)||d.id);
  }
  async function writeCloudDeleted(ids){
   for(let i=0;i<ids.length;i+=400){const batch=window.cmSpinDb.batch();ids.slice(i,i+400).forEach(id=>batch.set(cloudDeleted().doc(recordDocId(id)),{id:String(id),deletedAt:firebase.firestore.FieldValue.serverTimestamp()}));await batch.commit();}
@@ -266,7 +266,7 @@ URL ซ้ำที่รวมแล้ว: '+duplicate+'
   window.cmSpinAuth.onAuthStateChanged(async user=>{
    cloudReady=false;setCloudUi(user);if(!user)return;
    try{const state=await cloudStateDoc().get();cloudReady=!!(state.exists&&state.data().migrated);setCloudUi(user);
-    if(cloudReady)cloudSyncInfo.textContent='บัญชีนี้ตั้งค่า Cloud Backup แล้ว กดซิงก์ตอนนี้เพื่อตรวจข้อมูลล่าสุด';
+    if(cloudReady){cloudSyncInfo.textContent='บัญชีนี้ตั้งค่า Cloud Backup แล้ว กำลังซิงก์ข้อมูลล่าสุด';await runCloudSync();}
    }catch(error){console.error('Cloud status check failed',error);cloudSyncInfo.textContent='ตรวจสอบสถานะ Cloud ไม่สำเร็จ: '+(error.code||'Firestore Rules');}
   });
   signInButton.addEventListener('click',async()=>{try{await window.cmSpinAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider());toast('เข้าสู่ระบบ Google สำเร็จ')}catch(error){console.error('Google sign-in failed',error);toast(error.code==='auth/unauthorized-domain'?'โดเมนเว็บยังไม่ได้รับอนุญาตใน Firebase':error.code==='auth/popup-blocked'?'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ':'เข้าสู่ระบบไม่สำเร็จ')}});
