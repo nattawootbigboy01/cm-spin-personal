@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 const html = fs.readFileSync('index.html', 'utf8');
 const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
 const sw = fs.readFileSync('sw.js', 'utf8');
+const browserTest = fs.readFileSync('tests/browser-smoke.mjs', 'utf8');
 
 assert.match(html, /<!doctype html>/i, 'index.html must have a doctype');
 assert.ok(html.includes('<html lang="th">'), 'Thai document language must be set');
@@ -39,6 +40,9 @@ assert.ok(html.includes('localStorage.setItem(KEY,JSON.stringify(records))'), 'L
 assert.ok(html.includes('URL ซ้ำจะไม่ถูกนำเข้าทับของเดิม'), 'Import dedupe protection missing');
 assert.ok(html.includes('restoreBtn'), 'Previous snapshot recovery missing');
 assert.ok(html.includes("if(/^\\s*[=+@-]/.test(s))"), 'CSV formula injection guard must cover whitespace-prefixed formulas');
+assert.ok(browserTest.includes('navigator.serviceWorker.controller'), 'Browser test must verify service worker control');
+assert.ok(browserTest.includes('setOffline(true)'), 'Browser test must verify offline fallback');
+assert.ok(html.includes('lastSavedRecords'), 'Failed storage writes must retain the last saved data');
 
 console.log('CM-SPIN validation passed');
 console.log('App JavaScript: syntax OK');
