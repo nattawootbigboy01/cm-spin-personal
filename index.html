@@ -91,6 +91,7 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
  function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');records=Array.isArray(v)?v:[]}catch(e){records=[]}}
  function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
  function validUrl(value){try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)}catch(e){return false}}
+ function normalizeUrl(value){try{const u=new URL(value);u.hash='';if(u.pathname.length>1)u.pathname=u.pathname.replace(/\/+$/,'');return u.toString().replace(/\/$/,'')}catch(e){return ''}}
  function resetForm(){editing=null;$('linkForm').reset();$('formTitle').textContent='＋ เพิ่มลิงก์เข้าระบบ';$('saveBtn').textContent='บันทึกลิงก์';$('cancelEdit').hidden=true}
  function render(){
   $('total').textContent=records.length;
@@ -111,6 +112,8 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
  $('linkForm').addEventListener('submit',e=>{
   e.preventDefault();const url=$('url').value.trim();if(!validUrl(url)){toast('กรุณาใส่ URL ที่ถูกต้อง');return}
   const now=Date.now(),data={url,nickname:$('nickname').value.trim(),category:$('category').value,status:$('status').value,count:$('count').value?Number($('count').value):0,memo:$('memo').value.trim()};
+  const duplicate=records.find(x=>normalizeUrl(x.url)===normalizeUrl(url)&&x.id!==editing);
+  if(duplicate){toast('ลิงก์นี้มีอยู่ในรายการแล้ว');return}
   if(editing){const i=records.findIndex(x=>x.id===editing);if(i>=0)records[i]={...records[i],...data,updated:now};toast('บันทึกการแก้ไขแล้ว')}
   else{records.push({...data,id:now.toString(36)+Math.random().toString(36).slice(2,7),created:now,updated:now});toast('เพิ่มลิงก์เข้าคิวแล้ว')}
   save();resetForm();render();
@@ -119,15 +122,14 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
   const raw=$('bulkUrls').value.trim();
   if(!raw){toast('วางลิงก์ก่อนเพิ่มรายการ');return}
   const lines=raw.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-  const normalize=value=>{try{const u=new URL(value);u.hash='';if(u.pathname.length>1)u.pathname=u.pathname.replace(/\/+$/,'');return u.toString().replace(/\/$/,'')}catch(e){return ''}};
-  const existing=new Set(records.map(x=>normalize(x.url)).filter(Boolean));
+  const existing=new Set(records.map(x=>normalizeUrl(x.url)).filter(Boolean));
   let added=0,duplicate=0,invalid=0;
   for(const line of lines){
    const match=line.match(/https?:\/\/[^\s]+/i);
    if(!match){invalid++;continue}
    const url=match[0].replace(/[),.;]+$/,'');
    if(!validUrl(url)){invalid++;continue}
-   const key=normalize(url);
+   const key=normalizeUrl(url);
    if(!key||existing.has(key)){duplicate++;continue}
    existing.add(key);
    const now=Date.now()+added;
