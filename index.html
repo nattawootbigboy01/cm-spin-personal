@@ -166,7 +166,7 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
    case 'delete':if(confirm('ลบรายการนี้ออกจากเครื่องหรือไม่?')){records=records.filter(r=>r.id!==x.id);if(save())toast('ลบรายการแล้ว');render()}break;
   }
  });
- $('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({app:'CM-SPIN PERSONAL',version:1,exportedAt:new Date().toISOString(),records},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cm-spin-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('สร้างไฟล์สำรองแล้ว')};
+ $('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({app:'CM-SPIN PERSONAL',version:1,exportedAt:new Date().toISOString(),records},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cm-spin-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('สร้างไฟล์สำรองแล้ว')};
  $('csvBtn').onclick=()=>{
   const cols=['ชื่อ','URL','ประเภท','สถานะ','จำนวน','หมายเหตุ','วันที่เพิ่ม','วันที่แก้ไข'];
   const quote=v=>{let s=String(v??'');if(/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
