@@ -92,12 +92,13 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
  const KEY='cm_spin_personal_v1';
  const BACKUP_KEY=KEY+'_previous';
  const $=id=>document.getElementById(id);
- let records=[], editing=null;
+ let records=[], editing=null, lastSavedRecords=[];
  const labels={pending:'รอดำเนินการ',working:'กำลังดำเนินการ',done:'เสร็จแล้ว',issue:'มีปัญหา'};
  const categoryLabels={normal:'ธรรมดา',special:'พิเศษ'};
  function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',2200)}
- function save(){try{const old=localStorage.getItem(KEY);localStorage.setItem(KEY,JSON.stringify(records));if(old!==null){try{localStorage.setItem(BACKUP_KEY,old)}catch(backupError){console.warn('Previous snapshot could not be refreshed')}}return true}catch(e){toast('บันทึกไม่สำเร็จ พื้นที่จัดเก็บอาจเต็ม');return false}}
- function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(v))throw Error('bad data');records=v.filter(r=>r&&typeof r==='object'&&validUrl(r.url))}catch(e){try{const old=JSON.parse(localStorage.getItem(BACKUP_KEY)||'[]');records=Array.isArray(old)?old.filter(r=>r&&typeof r==='object'&&validUrl(r.url)):[];if(records.length)toast('กู้คืนข้อมูลจากสำรองก่อนหน้าแล้ว')}catch(err){records=[];toast('อ่านข้อมูลเดิมไม่ได้ กรุณาลองกู้คืนไฟล์สำรอง')}}}
+ function normalizeRecord(r,index=0){const created=Number(r.created);return {id:String(r.id||('recovered-'+index+'-'+Date.now())),url:String(r.url).trim(),nickname:String(r.nickname||'').slice(0,80),category:['normal','special'].includes(r.category)?r.category:'normal',status:['pending','working','done','issue'].includes(r.status)?r.status:'pending',count:Math.max(0,Math.floor(Number(r.count)||0)),memo:String(r.memo||'').slice(0,500),created:Number.isFinite(created)&&created>0?created:Date.now()+index,updated:Number(r.updated)>0?Number(r.updated):(Number.isFinite(created)&&created>0?created:Date.now()+index)}}
+ function save(){try{const old=localStorage.getItem(KEY),serialized=JSON.stringify(records);localStorage.setItem(KEY,serialized);lastSavedRecords=JSON.parse(serialized);if(old!==null){try{localStorage.setItem(BACKUP_KEY,old)}catch(backupError){console.warn('Previous snapshot could not be refreshed')}}return true}catch(e){records=JSON.parse(JSON.stringify(lastSavedRecords));toast('บันทึกไม่สำเร็จ พื้นที่จัดเก็บอาจเต็ม ข้อมูลเดิมยังคงอยู่');return false}}
+ function load(){let source=[];try{const parsed=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(parsed))throw Error('bad data');source=parsed}catch(e){try{const old=JSON.parse(localStorage.getItem(BACKUP_KEY)||'[]');if(!Array.isArray(old))throw Error('bad backup');source=old;if(source.length)toast('กู้คืนข้อมูลจากสำรองก่อนหน้าแล้ว')}catch(err){source=[];toast('อ่านข้อมูลเดิมไม่ได้ กรุณานำเข้าไฟล์สำรอง')}}const ids=new Set();records=source.filter(r=>r&&typeof r==='object'&&validUrl(r.url)).map(normalizeRecord).map((r,i)=>{if(ids.has(r.id))r.id+='-'+i;ids.add(r.id);return r});lastSavedRecords=JSON.parse(JSON.stringify(records))}
  function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
  function validUrl(value){try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)}catch(e){return false}}
  function normalizeUrl(value){try{const u=new URL(value);u.hash='';for(const k of [...u.searchParams.keys()])if(/^utm_/i.test(k)||['fbclid','gclid','mc_cid','mc_eid','ref_src'].includes(k.toLowerCase()))u.searchParams.delete(k);u.searchParams.sort();if(u.pathname.length>1)u.pathname=u.pathname.replace(/\/+$/,'');return (u.origin+u.pathname+(u.search?'?'+u.searchParams.toString():'')).replace(/\/$/,'')}catch(e){return ''}}
@@ -129,7 +130,7 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
   if(duplicate){toast('ลิงก์นี้มีอยู่ในรายการแล้ว');return}
   if(editing){const i=records.findIndex(x=>x.id===editing);if(i>=0)records[i]={...records[i],...data,updated:now};toast('บันทึกการแก้ไขแล้ว')}
   else{records.push({...data,id:now.toString(36)+Math.random().toString(36).slice(2,7),created:now,updated:now});toast('เพิ่มลิงก์เข้าคิวแล้ว')}
-  save();resetForm();render();
+  if(save()){resetForm()}render();
  });
  $('bulkAdd').onclick=()=>{
   const raw=$('bulkUrls').value.trim();
@@ -149,7 +150,7 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
    records.push({id:now.toString(36)+Math.random().toString(36).slice(2,7),url,nickname:'ลิงก์ที่นำเข้า '+(added+1),category:$('bulkCategory').value,status:$('bulkStatus').value,count:0,memo:'',created:now,updated:now});
    added++;
   }
-  if(added){save();render();$('bulkUrls').value=''}
+  if(added){if(save()){render();$('bulkUrls').value='';toast('เพิ่ม '+added+' · ซ้ำ '+duplicate+' · ไม่ถูกต้อง '+invalid)}return}
   toast('เพิ่ม '+added+' · ซ้ำ '+duplicate+' · ไม่ถูกต้อง '+invalid);
  };
  $('cancelEdit').onclick=resetForm;
@@ -160,9 +161,9 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
   switch(b.dataset.act){
    case 'open':window.open(x.url,'_blank','noopener,noreferrer');break;
    case 'copy':try{await navigator.clipboard.writeText(x.url);toast('คัดลอกลิงก์แล้ว')}catch(err){toast('คัดลอกไม่ได้ กรุณาเปิดลิงก์แล้วคัดลอกจากแถบที่อยู่')}break;
-   case 'next':x.status=({pending:'working',working:'done',done:'pending',issue:'working'})[x.status]||'pending';x.updated=Date.now();save();render();toast('เปลี่ยนสถานะเป็น '+labels[x.status]);break;
+   case 'next':x.status=({pending:'working',working:'done',done:'pending',issue:'working'})[x.status]||'pending';x.updated=Date.now();if(save())toast('เปลี่ยนสถานะเป็น '+labels[x.status]);render();break;
    case 'edit':editing=x.id;$('url').value=x.url;$('nickname').value=x.nickname;$('category').value=x.category;$('status').value=x.status;$('count').value=x.count||'';$('memo').value=x.memo||'';$('formTitle').textContent='✎ แก้ไขรายการ';$('saveBtn').textContent='บันทึกการแก้ไข';$('cancelEdit').hidden=false;window.scrollTo({top:0,behavior:'smooth'});break;
-   case 'delete':if(confirm('ลบรายการนี้ออกจากเครื่องหรือไม่?')){records=records.filter(r=>r.id!==x.id);save();render();toast('ลบรายการแล้ว')}break;
+   case 'delete':if(confirm('ลบรายการนี้ออกจากเครื่องหรือไม่?')){records=records.filter(r=>r.id!==x.id);if(save())toast('ลบรายการแล้ว');render()}break;
   }
  });
  $('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({app:'CM-SPIN PERSONAL',version:1,exportedAt:new Date().toISOString(),records},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cm-spin-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('สร้างไฟล์สำรองแล้ว')};
@@ -175,8 +176,8 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cm-spin-list-'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('ส่งออกรายการ CSV แล้ว');
  };
  $('importBtn').onclick=()=>$('importFile').click();
- $('importFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>10*1024*1024)throw Error('too large');const obj=JSON.parse(await f.text()),incoming=Array.isArray(obj)?obj:obj.records;if(!Array.isArray(incoming))throw Error('bad format');if(!confirm(`ตรวจพบข้อมูล ${incoming.length} รายการ ต้องการรวมเข้ากับรายการปัจจุบันหรือไม่? รายการ URL ซ้ำจะไม่ถูกนำเข้าทับของเดิม`))return;const map=new Map(records.map(r=>[normalizeUrl(r.url),r])),ids=new Set(records.map(r=>String(r.id)));let added=0,duplicate=0,invalid=0;for(const r of incoming){if(!r||typeof r!=='object'||!validUrl(String(r.url||''))){invalid++;continue}const url=String(r.url).trim(),key=normalizeUrl(url);if(!key||map.has(key)){duplicate++;continue}let id=String(r.id||'');if(!id||ids.has(id))id=Date.now().toString(36)+Math.random().toString(36).slice(2,9);ids.add(id);const status=['pending','working','done','issue'].includes(r.status)?r.status:'pending',category=['normal','special'].includes(r.category)?r.category:'normal',created=Number(r.created)||Date.now();map.set(key,{id,url,nickname:String(r.nickname||'').slice(0,80),category,status,count:Math.max(0,Number(r.count)||0),memo:String(r.memo||'').slice(0,500),created,updated:Number(r.updated)||created});added++}records=[...map.values()];save();render();toast('นำเข้า '+added+' · URL ซ้ำ '+duplicate+' · ไม่ถูกต้อง '+invalid)}catch(err){toast('ไฟล์สำรองไม่ถูกต้อง หรือมีขนาดเกิน 10 MB')}finally{e.target.value=''}});
- $('restoreBtn').onclick=()=>{try{const old=JSON.parse(localStorage.getItem(BACKUP_KEY)||'null');if(!Array.isArray(old)){toast('ยังไม่มีข้อมูลสำรองก่อนหน้า');return}if(!confirm('กู้คืนข้อมูลชุดก่อนหน้า? รายการปัจจุบันจะถูกแทนที่'))return;records=old.filter(r=>r&&typeof r==='object'&&validUrl(r.url));localStorage.setItem(KEY,JSON.stringify(records));render();toast('กู้คืนข้อมูลชุดก่อนหน้าแล้ว')}catch(e){toast('ข้อมูลสำรองก่อนหน้าเสียหาย')}};
+ $('importFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>10*1024*1024)throw Error('too large');const obj=JSON.parse(await f.text()),incoming=Array.isArray(obj)?obj:obj.records;if(!Array.isArray(incoming))throw Error('bad format');if(!confirm(`ตรวจพบข้อมูล ${incoming.length} รายการ ต้องการรวมเข้ากับรายการปัจจุบันหรือไม่? รายการ URL ซ้ำจะไม่ถูกนำเข้าทับของเดิม`))return;const map=new Map(records.map(r=>[normalizeUrl(r.url),r])),ids=new Set(records.map(r=>String(r.id)));let added=0,duplicate=0,invalid=0;for(const r of incoming){if(!r||typeof r!=='object'||!validUrl(String(r.url||''))){invalid++;continue}const url=String(r.url).trim(),key=normalizeUrl(url);if(!key||map.has(key)){duplicate++;continue}let id=String(r.id||'');if(!id||ids.has(id))id=Date.now().toString(36)+Math.random().toString(36).slice(2,9);ids.add(id);const status=['pending','working','done','issue'].includes(r.status)?r.status:'pending',category=['normal','special'].includes(r.category)?r.category:'normal',created=Number(r.created)||Date.now();map.set(key,{id,url,nickname:String(r.nickname||'').slice(0,80),category,status,count:Math.max(0,Number(r.count)||0),memo:String(r.memo||'').slice(0,500),created,updated:Number(r.updated)||created});added++}records=[...map.values()];if(save()){render();toast('นำเข้า '+added+' · URL ซ้ำ '+duplicate+' · ไม่ถูกต้อง '+invalid)}else render()}catch(err){toast('ไฟล์สำรองไม่ถูกต้อง หรือมีขนาดเกิน 10 MB')}finally{e.target.value=''}});
+ $('restoreBtn').onclick=()=>{try{const old=JSON.parse(localStorage.getItem(BACKUP_KEY)||'null');if(!Array.isArray(old)){toast('ยังไม่มีข้อมูลสำรองก่อนหน้า');return}if(!confirm('กู้คืนข้อมูลชุดก่อนหน้า? รายการปัจจุบันจะถูกแทนที่'))return;records=old.filter(r=>r&&typeof r==='object'&&validUrl(r.url)).map(normalizeRecord);if(save()){render();toast('กู้คืนข้อมูลชุดก่อนหน้าแล้ว')}else render()}catch(e){toast('ข้อมูลสำรองก่อนหน้าเสียหาย')}};
  load();render();
  // ขอพื้นที่จัดเก็บแบบคงทน หากเบราว์เซอร์รองรับ
  if(navigator.storage?.persist){navigator.storage.persist().then(ok=>{if(ok)console.info('Persistent storage granted')}).catch(()=>{});}
