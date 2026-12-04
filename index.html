@@ -231,14 +231,7 @@ try {
    const added=merged.filter(r=>localKeys.has(normalizeUrl(r.url))&&!remoteKeys.has(normalizeUrl(r.url))).length;
    const duplicate=Math.max(0,records.length+remote.length-merged.length);
    const invalid=records.filter(r=>!validUrl(r.url)).length;
-   if(!confirm('ผลการรวมข้อมูล
-รายการในเครื่อง: '+records.length+'
-รายการบน Cloud: '+remote.length+'
-เพิ่มจากเครื่องเข้า Cloud: '+added+'
-URL ซ้ำที่รวมแล้ว: '+duplicate+'
-ข้อมูลไม่ถูกต้อง: '+invalid+'
-
-ยืนยันบันทึกชุดรวมนี้หรือไม่?')){setCloudBusy(false,'ยกเลิกแล้ว ข้อมูลเดิมยังไม่เปลี่ยนแปลง');return;}
+   if(!confirm('ผลการรวมข้อมูล\nรายการในเครื่อง: '+records.length+'\nรายการบน Cloud: '+remote.length+'\nเพิ่มจากเครื่องเข้า Cloud: '+added+'\nURL ซ้ำที่รวมแล้ว: '+duplicate+'\nข้อมูลไม่ถูกต้อง: '+invalid+'\n\nยืนยันบันทึกชุดรวมนี้หรือไม่?')){setCloudBusy(false,'ยกเลิกแล้ว ข้อมูลเดิมยังไม่เปลี่ยนแปลง');return;}
    if(remote.length)await makeCloudSnapshot(remote,'ก่อนรวมข้อมูลครั้งแรก');
    await writeCloudDeleted(allDeleted);await deleteCloudRecords(allDeleted);await writeCloudRecords(merged);
    await cloudStateDoc().set({migrated:true,migratedAt:firebase.firestore.FieldValue.serverTimestamp(),recordCount:merged.length});
