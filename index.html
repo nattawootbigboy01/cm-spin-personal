@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171329">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CM-SPIN">
 <title>CM-SPIN PERSONAL</title>
 <style>
 :root{--bg:#0d0b16;--panel:#171426;--panel2:#211d34;--line:#342e4b;--text:#f5f2ff;--muted:#aaa3bd;--purple:#9a78ff;--purple2:#6846d8;--green:#48d6a0;--yellow:#ffc96b;--red:#ff7d91}
@@ -23,7 +28,7 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
 </head>
 <body>
 <header>
- <div class="headrow"><div><div class="brand">CM-SPIN / PERSONAL TOOL</div><h1>LINK MANAGER</h1><div class="sub">จัดคิวลิงก์และติดตามงานส่วนตัว</div></div><span class="pill">PERSONAL MODE</span></div>
+ <div class="headrow"><div><div class="brand">CM-SPIN / PERSONAL TOOL</div><h1>LINK MANAGER</h1><div class="sub">จัดคิวลิงก์และติดตามงานส่วนตัว</div></div><div class="row"><span class="pill">PERSONAL MODE</span><button id="installBtn" class="secondary" hidden>ติดตั้งแอป</button></div></div>
 </header>
 <main>
  <section class="grid">
@@ -77,7 +82,7 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
   <div class="toolbar"><button id="exportBtn">ส่งออกไฟล์สำรอง JSON</button><button class="secondary" id="csvBtn">ส่งออกรายการ CSV</button><button class="secondary" id="importBtn">นำเข้าไฟล์สำรอง</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>
   <p class="note">ข้อมูลเก็บในเบราว์เซอร์ของอุปกรณ์นี้ หากล้างข้อมูลเว็บไซต์ เปลี่ยนเบราว์เซอร์ หรือเปลี่ยนเครื่อง ข้อมูลอาจหายได้ ควรส่งออกไฟล์สำรองเป็นประจำ</p>
  </section>
- <footer>CM-SPIN PERSONAL · ข้อมูลอยู่ในอุปกรณ์ของคุณ</footer>
+ <footer>CM-SPIN PERSONAL · ข้อมูลอยู่ในอุปกรณ์ของคุณ · รองรับใช้งานออฟไลน์หลังเปิดเว็บครั้งแรก</footer>
 </main>
 <div class="toast" id="toast"></div>
 <script>
@@ -166,6 +171,16 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
  $('importBtn').onclick=()=>$('importFile').click();
  $('importFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text()),incoming=Array.isArray(obj)?obj:obj.records;if(!Array.isArray(incoming))throw Error();if(!confirm(`นำเข้า ${incoming.length} รายการ? รายการเดิมที่มี ID ซ้ำจะถูกแทนที่`))return;const map=new Map(records.map(r=>[r.id,r]));incoming.forEach(r=>{if(r&&r.id&&validUrl(r.url))map.set(String(r.id),{...r,id:String(r.id)})});records=[...map.values()];save();render();toast('นำเข้าข้อมูลแล้ว')}catch(err){toast('ไฟล์สำรองไม่ถูกต้อง')}finally{e.target.value=''}});
  load();render();
+ // ขอพื้นที่จัดเก็บแบบคงทน หากเบราว์เซอร์รองรับ
+ if(navigator.storage?.persist){navigator.storage.persist().then(ok=>{if(ok)console.info('Persistent storage granted')}).catch(()=>{});}
+ // ลงทะเบียนไฟล์ออฟไลน์
+ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('Offline setup unavailable',err)));}
+ // ปุ่มติดตั้งเป็นแอปบน Android/Chrome ที่รองรับ
+ let installPrompt=null;
+ const installBtn=$('installBtn');
+ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;installBtn.hidden=false;});
+ installBtn.addEventListener('click',async()=>{if(!installPrompt){toast('ใช้เมนูเบราว์เซอร์แล้วเลือก เพิ่มลงในหน้าจอหลัก');return}installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installBtn.hidden=true;});
+ window.addEventListener('appinstalled',()=>{installBtn.hidden=true;toast('ติดตั้ง CM-SPIN แล้ว')});
 })();
 </script>
 </body>
