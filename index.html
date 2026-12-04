@@ -50,6 +50,18 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
  </section>
 
  <section class="card">
+  <h2>＋ เพิ่มลิงก์หลายรายการพร้อมกัน</h2>
+  <label for="bulkUrls">วาง URL โดยใส่หนึ่งลิงก์ต่อหนึ่งบรรทัด</label>
+  <textarea class="field" id="bulkUrls" rows="5" placeholder="https://www.facebook.com/share/...&#10;https://www.facebook.com/..."></textarea>
+  <div class="formgrid">
+   <div><label for="bulkCategory">ประเภทคิวเริ่มต้น</label><select class="field" id="bulkCategory"><option value="normal">ลิงก์ธรรมดา</option><option value="special">ลิงก์พิเศษ</option></select></div>
+   <div><label for="bulkStatus">สถานะเริ่มต้น</label><select class="field" id="bulkStatus"><option value="pending">รอดำเนินการ</option><option value="working">กำลังดำเนินการ</option></select></div>
+   <div class="full"><button type="button" id="bulkAdd">เพิ่มลิงก์ทั้งหมด</button></div>
+  </div>
+  <p class="note">ระบบจะข้าม URL ที่ไม่ถูกต้องและลิงก์ที่มีอยู่แล้ว โดยตรวจจาก URL ที่ปรับรูปแบบให้เป็นมาตรฐาน</p>
+ </section>
+
+ <section class="card">
   <div class="row between"><h2>▤ รายการคิวของฉัน</h2><span class="pill" id="shown">0 รายการ</span></div>
   <div class="filters">
    <input class="field search" id="search" placeholder="ค้นหาชื่อ ลิงก์ หรือหมายเหตุ">
@@ -103,6 +115,28 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
   else{records.push({...data,id:now.toString(36)+Math.random().toString(36).slice(2,7),created:now,updated:now});toast('เพิ่มลิงก์เข้าคิวแล้ว')}
   save();resetForm();render();
  });
+ $('bulkAdd').onclick=()=>{
+  const raw=$('bulkUrls').value.trim();
+  if(!raw){toast('วางลิงก์ก่อนเพิ่มรายการ');return}
+  const lines=raw.split(/\\r?\\n/).map(s=>s.trim()).filter(Boolean);
+  const normalize=value=>{try{const u=new URL(value);u.hash='';if(u.pathname.length>1)u.pathname=u.pathname.replace(/\\/+$/,'');return u.toString().replace(/\\/$/,'')}catch(e){return ''}};
+  const existing=new Set(records.map(x=>normalize(x.url)).filter(Boolean));
+  let added=0,duplicate=0,invalid=0;
+  for(const line of lines){
+   const match=line.match(/https?:\\/\\/[^\\s]+/i);
+   if(!match){invalid++;continue}
+   const url=match[0].replace(/[),.;]+$/,'');
+   if(!validUrl(url)){invalid++;continue}
+   const key=normalize(url);
+   if(!key||existing.has(key)){duplicate++;continue}
+   existing.add(key);
+   const now=Date.now()+added;
+   records.push({id:now.toString(36)+Math.random().toString(36).slice(2,7),url,nickname:'ลิงก์ที่นำเข้า '+(added+1),category:$('bulkCategory').value,status:$('bulkStatus').value,count:0,memo:'',created:now,updated:now});
+   added++;
+  }
+  if(added){save();render();$('bulkUrls').value=''}
+  toast('เพิ่ม '+added+' · ซ้ำ '+duplicate+' · ไม่ถูกต้อง '+invalid);
+ };
  $('cancelEdit').onclick=resetForm;
  ['search','filterCategory','filterStatus'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
  $('list').addEventListener('click',async e=>{
