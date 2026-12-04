@@ -96,7 +96,7 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
  const labels={pending:'รอดำเนินการ',working:'กำลังดำเนินการ',done:'เสร็จแล้ว',issue:'มีปัญหา'};
  const categoryLabels={normal:'ธรรมดา',special:'พิเศษ'};
  function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',2200)}
- function save(){try{const old=localStorage.getItem(KEY);if(old!==null)localStorage.setItem(BACKUP_KEY,old);localStorage.setItem(KEY,JSON.stringify(records));return true}catch(e){toast('บันทึกไม่สำเร็จ พื้นที่จัดเก็บอาจเต็ม');return false}}
+ function save(){try{const old=localStorage.getItem(KEY);localStorage.setItem(KEY,JSON.stringify(records));if(old!==null){try{localStorage.setItem(BACKUP_KEY,old)}catch(backupError){console.warn('Previous snapshot could not be refreshed')}}return true}catch(e){toast('บันทึกไม่สำเร็จ พื้นที่จัดเก็บอาจเต็ม');return false}}
  function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(v))throw Error('bad data');records=v.filter(r=>r&&typeof r==='object'&&validUrl(r.url))}catch(e){try{const old=JSON.parse(localStorage.getItem(BACKUP_KEY)||'[]');records=Array.isArray(old)?old.filter(r=>r&&typeof r==='object'&&validUrl(r.url)):[];if(records.length)toast('กู้คืนข้อมูลจากสำรองก่อนหน้าแล้ว')}catch(err){records=[];toast('อ่านข้อมูลเดิมไม่ได้ กรุณาลองกู้คืนไฟล์สำรอง')}}}
  function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
  function validUrl(value){try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)}catch(e){return false}}
@@ -168,7 +168,7 @@ footer{text-align:center;color:#77718b;font-size:10px;padding:15px}
  $('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({app:'CM-SPIN PERSONAL',version:1,exportedAt:new Date().toISOString(),records},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cm-spin-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('สร้างไฟล์สำรองแล้ว')};
  $('csvBtn').onclick=()=>{
   const cols=['ชื่อ','URL','ประเภท','สถานะ','จำนวน','หมายเหตุ','วันที่เพิ่ม','วันที่แก้ไข'];
-  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const quote=v=>{let s=String(v??'');if(/^[\\s]*[=+@\\-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
   const rows=records.map(x=>[x.nickname,x.url,categoryLabels[x.category]||x.category,labels[x.status]||x.status,x.count,x.memo,new Date(x.created).toLocaleString('th-TH'),new Date(x.updated||x.created).toLocaleString('th-TH')]);
   const csv='\ufeff'+[cols,...rows].map(row=>row.map(quote).join(',')).join('\r\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
